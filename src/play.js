@@ -1,7 +1,7 @@
 // Plays holes: aiming, the flick swing, shot flight, penalties and scoring.
 import * as THREE from 'three';
 import { CUP } from './core/physics.js';
-import { fieldFor, simFor, stamp, TICK } from './core/mini.js';
+import { fieldFor, simFor, stamp, TICK, pace, reach } from './core/mini.js';
 import { CLUBS, clubById, makeShot, maxCarry, suggestClub, allowedShots, SHOTS } from './core/clubs.js';
 import { clamp, lerp, YD, smooth } from './core/rng.js';
 import { audio } from './audio.js';
@@ -83,7 +83,7 @@ export class Play {
   refresh(full) { // recompute the target after a change of club, shot or aim
     const b = this.ball, f = this.f, along = p => (p.x - b.x) * Math.sin(this.aim) - (p.z - b.z) * Math.cos(this.aim);
     if (f.mini) { // the pace mark is the one that finishes nearest the hole along this line, walls and slopes included
-      if (full) { this.puttMax = clamp(this.dist * 2.2 + 3, 6, f.hole.max ?? 18); let best = null; for (let i = 0; i < 13; i++) { const m = .08 + i * .075, p = this.predict(m, true), v = p.state === 'holed' ? -1 : p.state === 'water' || !f.on(p.end.x, p.end.z) ? 50 : f.left(p.end.x, p.end.z); if (!best || v < best.v - .02) best = { v, m }; if (v < 0) break; } this.tick = best.m; }
+      if (full) { this.puttMax = reach(f, this.dist); this.tick = pace(f, m => { const p = this.predict(m, true); return { x: p.end.x, z: p.end.z, state: p.state }; }); }
       const p = this.predict(this.tick, 'line'); this.w.setAim(null); this.w.setLine([{ x: b.x, z: b.z }, ...p.pts.slice(0, Math.max(3, Math.ceil(p.pts.length * this.L.read * .8)))], .022); this.land = null;
     } else if (this.putting) {
       const flat = this.dist, need = Math.max(.4, flat + this.dh / this.sim.greenMu * .72); if (full) this.puttMax = clamp(Math.max(flat, need) * 1.7 + .8, 2.5, 60);

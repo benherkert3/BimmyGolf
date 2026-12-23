@@ -5,12 +5,13 @@ import { loadCourse } from './courses.js';
 import { audio } from './audio.js';
 import { FACES, TAUNTS, DANCES, BASE } from './render/actor.js';
 import { BIMMY, HERK, fix } from './core/looks.js';
+import { trophy } from './render/trophy.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), pick = a => a[Math.floor(Math.random() * a.length)], tall = () => innerWidth < innerHeight;
 const VIEWS = [['pebble', 6, 'evening'], ['augusta', 11, 'morning'], ['sawgrass', 16, 'morning']];
 export class Stage {
   constructor(world) { this.w = world; this.on = false; this.mode = 'pair'; this.spin = 0; this.zoom = 'body'; this.bind(); this.names = [BIMMY, HERK].map(l => { const b = document.createElement('button'); b.className = 'nametag'; b.innerHTML = `<span>${l.name}</span>`; b.setAttribute('aria-label', `See ${l.name}`); b.onclick = () => this.onName?.(l.id); document.body.append(b); return { b, x: null, y: 0 }; }); }
   // The end of a round with friends: everyone in a line, the winner in front dancing, the rest taking it badly.
-  podium(list) { this.close(); this.group = list; this.open('group'); }
+  podium(list, cup) { this.close(); this.group = list; this.cup = !!cup; this.open('group'); }
   // Load the backdrop once; later calls only change who is standing there.
   async open(mode = 'pair', look) {
     this.mode = mode; if (look) this.look = look; if (this.on) return this.cast(); this.on = true; const w = this.w; w.trailClear(); this.view ??= pick(VIEWS);
@@ -20,12 +21,12 @@ export class Stage {
       const T = f.teePos, dx = f.pin.x - T.x, dz = f.pin.z - T.z, d = Math.hypot(dx, dz); this.u = [dx / d, dz / d]; this.c = V(T.x + this.u[0] * 1.5, 0, T.z + this.u[1] * 1.5); this.c.y = f.height(this.c.x, this.c.z); w.focus = this.c; w.nearHint = 2; w.plantGrass(this.c); this.snap = true; this.cast();
     } catch (e) { console.error(e); this.on = false; }
   }
-  close() { if (!this.on) return; this.on = false; this.names.forEach(n => n.b.classList.remove('on')); for (const g of [...(this.pair || []), ...(this.line || []), this.solo]) if (g) this.w.leave(g); this.pair = this.solo = this.line = null; this.w.focus = null; this.w.nearHint = undefined; }
+  close() { if (!this.on) return; this.on = false; this.names.forEach(n => n.b.classList.remove('on')); for (const g of [...(this.pair || []), ...(this.line || []), this.solo]) if (g) this.w.leave(g); this.prize?.off(); this.prize = null; this.pair = this.solo = this.line = null; this.w.focus = null; this.w.nearHint = undefined; }
   cast() {
     if (!this.f || !this.on) return; const w = this.w; w.focus = this.c;
-    if (this.line && this.mode !== 'group') { for (const g of this.line) w.leave(g); this.line = null; }
+    if (this.line && this.mode !== 'group') { for (const g of this.line) w.leave(g); this.line = null; this.prize?.off(); this.prize = null; }
     if (this.mode === 'group') {
-      this.pair?.forEach(g => g.g.visible = false); if (this.solo) this.solo.g.visible = false; if (this.line) return; this.line = this.group.map(p => { const g = w.join(p.look, p.won ? 'easy' : 'both', { sound: audio.vape, light: this.group.length > 2 }); g.won = p.won; g.act.o.idle = false; g.wait = p.won ? .4 : 1.2 + Math.random() * 2; g.g.visible = false; if (!p.won) g.act.mood = { frown: .9, browL: .6, browR: .6, squint: .25, worry: .8 }; return g; });
+      this.pair?.forEach(g => g.g.visible = false); if (this.solo) this.solo.g.visible = false; if (this.line) return; if (this.cup) this.prize = trophy(w); this.line = this.group.map(p => { const g = w.join(p.look, p.won ? 'easy' : 'both', { sound: audio.vape, light: this.group.length > 2 }); g.won = p.won; g.act.o.idle = false; g.wait = p.won ? .4 : 1.2 + Math.random() * 2; g.g.visible = false; if (!p.won) g.act.mood = { frown: .9, browL: .6, browR: .6, squint: .25, worry: .8 }; return g; });
     } else if (this.mode === 'pair') {
       if (this.solo) this.solo.g.visible = false; if (!this.pair) { const s = b => ({ ...b, wearing: 0 }); this.pair = [w.join(s(BIMMY), 'pocket', { sound: audio.vape }), w.join(s(HERK), 'cane', { sound: audio.vape })]; this.pair[0].act.o.idle = this.pair[1].act.o.idle = false; this.slide = [0, 0]; this.vel = [0, 0]; this.wait = 2.6; Promise.all(this.pair.map(g => g.ready)).then(() => { this.wait = 1.6; this.pair?.forEach(g => this.photo?.(g.look, () => this.shoot(g))); }).catch(() => { }); }
       this.pair.forEach(g => g.g.visible = !!g.g.userData.ready);
@@ -38,15 +39,15 @@ export class Stage {
   dress(look, zoom) { this.look = look; if (zoom) this.zoom = zoom; const g = this.solo; if (!g) return; if (g.look.id === look.id) { g.look = fix(look); g.paint(); } clearTimeout(this.ph); clearTimeout(this.dt); this.dt = setTimeout(() => g.setLook(look).then(() => { clearTimeout(this.ph); this.ph = setTimeout(() => this.solo === g && g.built === g.look && this.photo?.(g.look, () => this.shoot(g)), 500); }), 90); }
   // Photograph a golfer's head and shoulders for the menus.
   shoot(g) {
-    const r = this.w.r, S = 216, sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(16.5, 1, .05, 20), home = g.g.parent, was = { p: g.g.position.clone(), r: g.g.rotation.y, v: g.g.visible, emo: g.emo, tm: r.toneMapping, sh: r.shadowMap.enabled }, vp = r.getViewport(new THREE.Vector4()), rt = r.getRenderTarget();
+    const r = this.w.r, S = 216, N = Math.min(S * 3, r.domElement.width, r.domElement.height), /* drawn large and shrunk, for clean edges */ sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(16.5, 1, .05, 20), home = g.g.parent, was = { p: g.g.position.clone(), r: g.g.rotation.y, v: g.g.visible, emo: g.emo, tm: r.toneMapping, sh: r.shadowMap.enabled }, vp = r.getViewport(new THREE.Vector4()), rt = r.getRenderTarget();
     try {
       sc.background = new THREE.Color('#bcd3dc'); sc.environment = this.w.scene.environment; sc.environmentIntensity = .7; const k = new THREE.DirectionalLight('#fff1dd', 2.6), h = new THREE.HemisphereLight('#dcebf5', '#7d8a72', 1.5); k.position.set(3, 3.2, 2.2); sc.add(k, h, k.target);
-      sc.add(g.g); g.g.position.set(0, 0, 0); g.g.rotation.y = 0; g.g.visible = true; g.emo = g.look.outfits[g.look.wearing].mood === 'sad' ? { frown: 1.15, browL: .5, browR: .5, squint: .3, worry: 1 } : { smile: .7, browL: .15, browR: .15 }; g.stand({ t: 0 }); g.express(0); g.g.updateMatrixWorld(true); const m = g.mouth(), y = m.y + .035; cam.position.set(m.x + 1.62, y + .05, m.z - .42); cam.lookAt(m.x - .10, y - .012, m.z);
-      const pr = r.getPixelRatio(); r.setRenderTarget(null); r.toneMapping = THREE.NeutralToneMapping; r.setViewport(0, 0, S / pr, S / pr); r.render(sc, cam); const c = document.createElement('canvas'); c.width = c.height = S; const el = r.domElement; c.getContext('2d').drawImage(el, 0, el.height - S, S, S, 0, 0, S, S); return c.toDataURL('image/jpeg', .86);
+      sc.add(g.g); g.g.position.set(0, 0, 0); g.g.rotation.y = 0; g.g.visible = true; g.emo = g.look.outfits[g.look.wearing].mood === 'sad' ? { frown: 1.15, browL: .5, browR: .5, squint: .3, worry: 1 } : { smile: .7, browL: .15, browR: .15 }; g.stand({ t: 0 }); g.bt = undefined; g.face.blink = 0; g.express(0); g.g.updateMatrixWorld(true); const m = g.mouth(), y = m.y + .035; cam.position.set(m.x + 1.62, y + .05, m.z - .42); cam.lookAt(m.x - .10, y - .012, m.z);
+      const pr = r.getPixelRatio(); r.setRenderTarget(null); r.toneMapping = THREE.NeutralToneMapping; r.setViewport(0, 0, N / pr, N / pr); r.render(sc, cam); const c = document.createElement('canvas'); c.width = c.height = S; const el = r.domElement, x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(el, 0, el.height - N, N, N, 0, 0, S, S); return c.toDataURL('image/jpeg', .86);
     } catch (e) { console.warn(e); return null; } finally { home?.add(g.g); g.g.position.copy(was.p); g.g.rotation.y = was.r; g.g.visible = was.v; g.emo = was.emo; r.toneMapping = was.tm; r.setViewport(vp); r.setRenderTarget(rt); }
   }
   celebrate(dt) {
-    const F = this.frame(), T = tall(), n = this.line.length, W = this.line.filter(g => g.won).length, gap = T ? .74 : .98; this.line.forEach((g, i) => {
+    const F = this.frame(), T = tall(), n = this.line.length; this.prize?.tick(dt, this.c, F, T, this.f); const W = this.line.filter(g => g.won).length, gap = T ? .74 : .98; this.line.forEach((g, i) => {
       if (!g.g.userData.ready) return; const lose = n - W, side = g.won ? (i - (W - 1) / 2) * gap * 1.15 - (lose === 3 ? .42 : 0) : (lose === 1 ? 1.15 : lose === 2 ? (i - W ? 1.2 : -1.2) : [-1.42, .5, 1.42][i - W]) * (T ? .84 : 1), back = g.won ? 0 : 1.05; if (!W || W === n) this.w.put(g, this.c.x + F.sx * -((i - (n - 1) / 2) * gap), this.c.z + F.sz * -((i - (n - 1) / 2) * gap), F.face); else this.w.put(g, this.c.x + F.sx * -side - F.fx * back, this.c.z + F.sz * -side - F.fz * back, F.face + (g.won ? 0 : side * -.12));
       if (g.act.busy || (g.wait -= dt) > 0) return; if (g.won) { let t; do t = pick(DANCES.concat('flex', 'pump', 'jump')); while (t === g.step); g.step = t; g.act.play(t); g.wait = .5; } else { g.act.play(pick(['slump', 'facepalm', 'slump', 'scowl', 'facepalm', 'shrug'])); g.wait = 1 + Math.random() * 2.2; }
     });

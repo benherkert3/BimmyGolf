@@ -2,6 +2,24 @@
 
 Each finished build that goes to the website and the shared Claude link gets an entry here.
 
+## v0.6 (23 December 2026)
+
+Cup nights, three new songs, and better looking golfers.
+
+### New
+- Cup nights: a run of rounds with your friends, with points for each finish and a silver cup for the winner. Golf, mini golf or a mix, and the last round counts double. Works in pass and play and online, and past cups are kept.
+- Three new songs in the darkwave soundtrack: Neon Fairway, Graveyard Shift and Back Nine Static. Settings shows what is playing, with a Next song button.
+
+### Better
+- Golfers have proper ears, softer necklines, brighter eyes and arms that hang naturally. Swet's hair and Jason's winter hat are redone.
+- Moves, dances and swings flow into each other more smoothly.
+- Menu portraits are sharper.
+- Mini golf is better balanced: fairer pars, and the cannon and the loop reward a good shot.
+
+### Fixed
+- Arms could flip round for an instant during some dances.
+- The tables at the end of an online game were squashed on phones.
+
 ## v0.5 (23 December 2026)
 
 Mini golf. Three courses of nine holes, on your own or with friends.

@@ -1,0 +1,14 @@
+// The cup night trophy: silver on a dark plinth in front of the winner, with confetti coming down.
+import * as THREE from 'three';
+const N = 130, INK = ['#1f6fd0', '#e8edf2', '#2fa36b', '#d8483e', '#7b5bd6'];
+export function trophy(w) {
+  const G = new THREE.Group(), silver = new THREE.MeshStandardMaterial({ color: '#e3e8ec', metalness: 1, roughness: .2 }), dark = new THREE.MeshStandardMaterial({ color: '#1b1f22', roughness: .42 }), geos = [], add = (g, m, y = 0) => { const q = new THREE.Mesh(g, m); geos.push(g); q.position.y = y; q.castShadow = true; G.add(q); return q; };
+  const cup = [[.001, 0], [.085, 0], [.088, .012], [.060, .026], [.024, .048], [.017, .085], [.030, .100], [.019, .115], [.024, .135], [.070, .165], [.106, .215], [.118, .275], [.121, .335], [.128, .345], [.122, .349], [.113, .338], [.108, .275], [.090, .215], [.050, .172], [.001, .160]].map(([x, y]) => new THREE.Vector2(x, y));
+  add(new THREE.CylinderGeometry(.150, .172, .56, 40), dark, .28); add(new THREE.CylinderGeometry(.158, .158, .018, 40), silver, .565); add(new THREE.CylinderGeometry(.096, .104, .060, 40), dark, .604); add(new THREE.LatheGeometry(cup, 56), silver, .634);
+  for (const s of [-1, 1]) { const c = new THREE.CatmullRomCurve3([[.112, .305], [.160, .325], [.186, .275], [.164, .215], [.098, .190]].map(([x, y]) => new THREE.Vector3(0, y, x * s))); add(new THREE.TubeGeometry(c, 26, .0085, 8), silver, .634); }
+  const card = new THREE.PlaneGeometry(.020, .032), paper = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .7 }), rain = new THREE.InstancedMesh(card, paper, N), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), O = new THREE.Vector3(1, 1, 1), r = Math.random;
+  geos.push(card); rain.frustumCulled = false; const bits = Array.from({ length: N }, (_, i) => { rain.setColorAt(i, new THREE.Color(INK[i % INK.length])); return { x: (r() - .5) * 3.4, z: (r() - .5) * 2.6, y: 2.4 + r() * 3.4, v: .55 + r() * .5, a: r() * 6, s: 1.5 + r() * 3.5 }; }); w.scene.add(G, rain); let t = 0;
+  return { off() { w.scene.remove(G, rain); geos.forEach(g => g.dispose()); silver.dispose(); dark.dispose(); paper.dispose(); rain.dispose(); },
+    tick(dt, c, F, tall, f) { t += dt; const on = .62, side = tall ? .50 : .72, x = c.x + F.fx * on - F.sx * side, z = c.z + F.fz * on - F.sz * side; G.position.set(x, f.height(x, z) - .015, z); G.rotation.y = F.face;
+      bits.forEach((b, i) => { b.y -= b.v * dt; const X = c.x + b.x + Math.sin(t * b.s * .6 + b.a) * .10, Z = c.z + b.z + Math.cos(t * b.s * .5 + b.a) * .10, low = b.y < .02; if (low && t < 14) { b.y = 3.2 + r() * 1.6; } const y = f.height(X, Z) + Math.max(.012, b.y); M.compose(P.set(X, y, Z), Q.setFromEuler(E.set(low ? 1.57 : t * b.s + b.a, low ? b.a : t * .8 + b.a, 0)), O); rain.setMatrixAt(i, M); }); rain.instanceMatrix.needsUpdate = true; } };
+}

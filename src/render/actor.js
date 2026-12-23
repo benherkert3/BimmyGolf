@@ -2,12 +2,15 @@
 import * as THREE from 'three';
 const pick = a => a[Math.floor(Math.random() * a.length)], rnd = (a, b) => a + Math.random() * (b - a);
 // Hand targets in the chest frame: p = place (forward, up, right), y = along the grip, z = back of the hand.
-const R0 = { h: 'open', p: [.110, -.030, .250], y: [.30, -.95, .06], z: [.1, .05, 1], pole: [-1, -.1, .2] }, L0 = { h: 'open', p: [.080, -.040, -.245], y: [.24, -.97, .04], z: [.1, .05, -1], pole: [-1, -.1, -.18] };
+const R0 = { h: 'open', p: [.078, -.080, .252], y: [.24, -.96, .05], z: [.1, .05, 1], pole: [-1, -.1, .2] }, L0 = { h: 'open', p: [.062, -.084, -.250], y: [.20, -.98, .04], z: [.1, .05, -1], pole: [-1, -.1, -.18] };
 const POCKET_L = { h: 'open', p: [.060, -.015, -.196], y: [.45, -.88, .16], z: [.05, .1, -1], pole: [-1, -.1, -.6] }, POCKET_R = { h: 'open', p: [.060, -.015, .196], y: [.45, -.88, -.16], z: [.05, .1, 1], pole: [-1, -.1, .6] };
 const CANE_L = { h: 'open', rest: 1, p: [.190, .010, -.290], y: [.1, -1, -.1], z: [.15, .05, -1], pole: [-1, -.2, -.4] };
 const flat = { yaw: 0, hx: 0, hy: 0, dip: 0, lean: .02, side: 0, twist: 0, shrug: 0, sway: 0, wide: .115, lx: .03, ly: 0, lz: 0, lyaw: 0, rx: -.02, ry: 0, rz: 0, ryaw: 0, headA: [0, 0, 0] };
 const clone = o => JSON.parse(JSON.stringify(o)), merge = (a, b) => { const o = clone(a); for (const k in b) o[k] = b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) ? { ...o[k], ...(b[k].p ? { rest: 0, h: 'open' } : {}), ...b[k] } : b[k]; return o; };
-const ease = (c, t, k) => { for (const q in t) { if (typeof t[q] === 'number') c[q] = typeof c[q] === 'number' ? c[q] + (t[q] - c[q]) * k : t[q]; else if (typeof t[q] === 'string') c[q] = t[q]; else if (t[q] && typeof t[q] === 'object') { c[q] ??= clone(t[q]); ease(c[q], t[q], k); } } };
+// Every part of a pose is a spring without bounce, so limbs gather speed and slow down instead of starting with a jolt. v holds their speeds, w is how eager they are.
+const ease = (c, t, v, w, dt, e = Math.exp(-w * dt)) => { for (const q in t) { if (typeof t[q] === 'number') { if (typeof c[q] !== 'number') { c[q] = t[q]; v[q] = 0; continue; } const d = c[q] - t[q], j = (v[q] || 0) + d * w; c[q] = t[q] + (d + j * dt) * e; v[q] = ((v[q] || 0) - w * j * dt) * e; } else if (typeof t[q] === 'string') c[q] = t[q]; else if (t[q] && typeof t[q] === 'object') { c[q] ??= clone(t[q]); ease(c[q], t[q], v[q] ??= {}, w, dt, e); } } };
+// Hands turn the short way round, on the same spring, so a wrist never flips over in passing.
+const aim = (h, o = new THREE.Quaternion()) => { const y = new THREE.Vector3(...h.y).normalize(), z = new THREE.Vector3(...h.z); z.addScaledVector(y, -z.dot(y)).normalize(); return o.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(y, z), y, z)); }, turned = (h, q) => ({ ...h, y: new THREE.Vector3(0, 1, 0).applyQuaternion(q).toArray(), z: new THREE.Vector3(0, 0, 1).applyQuaternion(q).toArray() });
 // Ways to stand.
 export const BASE = {
   pocket: { ...flat, headA: [0, 0, 0], sway: .012, L: POCKET_L, R: R0, lyaw: .12 }, cane: { ...flat, L: CANE_L, R: POCKET_R, sway: -.012, side: -.015, club: true, clubHand: 'L', plant: true }, easy: { ...flat, L: L0, R: R0 }, both: { ...flat, L: POCKET_L, R: POCKET_R, sway: .015 },
@@ -64,7 +67,7 @@ export const ACTS = {
 };
 export const FACES = ['tongue', 'goofy', 'wink', 'kiss', 'scowl', 'brows'], TAUNTS = ['flex', 'shrug', 'hips', 'laugh', 'point'], DANCES = ['dance', 'floss', 'sprinkler', 'robot', 'roof', 'disco', 'twist', 'running', 'griddy', 'justice', 'cabbage', 'carlton', 'sixseven', 'sixseven'];
 export class Actor {
-  constructor(g, base = 'easy', o = {}) { this.g = g; this.t = Math.random() * 20; this.o = o; this.set(base); this.cur = clone(this.base); this.k = 5; this.q = []; this.mood = { smile: .42, browL: .08, browR: .12 }; this.next = rnd(3, 6); this.off = 0; this.drop = -1; g.actor = this; }
+  constructor(g, base = 'easy', o = {}) { this.g = g; this.t = Math.random() * 20; this.o = o; this.set(base); this.cur = clone(this.base); this.v = {}; this.w = 5; this.k = 5; this.q = []; this.mood = { smile: .42, browL: .08, browR: .12 }; this.next = rnd(3, 6); this.off = 0; this.drop = -1; g.actor = this; }
   // Some outfits come with a mood of their own.
   get sad() { const l = this.g.look; return l?.outfits[l.wearing].mood === 'sad'; }
   get mood() { return this.sad ? { frown: 1.15, browL: .5, browR: .5, squint: .34, worry: 1, gy: -.10 } : this.md; }
@@ -91,10 +94,10 @@ export class Actor {
   update(dt) {
     this.t += dt; if (this.left > 0 && (this.left -= dt) <= 0) this.step();
     if (!this.busy && this.o.idle !== false && (this.next -= dt) < 0) { this.next = rnd(3.5, 7); const m = Math.random(); if (m < .5) this.play('look'); else { this.gz = [rnd(-.35, .35), rnd(-.08, .08), rnd(-.04, .06)]; this.sw = rnd(-.022, .022); this.g.emo = { ...this.mood, smirk: this.sad ? 0 : Math.random() < .4 ? .5 : 0 }; } }
-    const T = this.busy ? this.target : merge(this.base, { headA: this.gz || [0, 0, 0], sway: this.base.sway + (this.sw || 0) }), k = 1 - Math.exp(-(this.busy ? this.k : 2.6) * dt); ease(this.cur, T, k); const c = this.cur, b = this.base; if (this.path) { this.stride(dt, c); if (this.g.actor !== this) return; } this.off *= Math.exp(-dt * 1.2);
+    const T = this.busy ? this.target : merge(this.base, { headA: this.gz || [0, 0, 0], sway: this.base.sway + (this.sw || 0) }), b = this.base, want = 1.9 * (this.busy ? this.k : 2.6); this.w += (want - this.w) * (1 - Math.exp(-dt * 25)); ease(this.cur, T, this.v, this.w, Math.min(dt, .1)); const c = this.cur; const hand = {}; for (const h of ['L', 'R']) { const q = (this.hq ??= {})[h] ??= [aim(c[h]), aim(c[h])]; if (this.path) { hand[h] = null; continue; } const k = 1 - Math.exp(-this.w * Math.min(dt, .1)); q[1].slerp(aim(T[h]), k); q[0].slerp(q[1], k); hand[h] = turned(c[h], q[0]); } if (this.path) { this.v = {}; this.hq = null; this.stride(dt, c); if (this.g.actor !== this) return; } this.off *= Math.exp(-dt * 1.2);
     // Dancing needs both hands: the club is let go, then picked up again.
     if (b.club && this.busy && DANCES.includes(this.name)) this.drop = Math.min(1, Math.max(0, this.drop) + dt / .5); else if (this.drop >= 0) { this.drop = Math.max(0, this.drop - dt / .45); if (!this.drop && (c[b.clubHand]?.rest || 0) > .985) this.drop = -1; }
-    this.g.stand({ ...c, drop: this.drop, t: this.t, noClub: !b.club, clubHand: b.clubHand, plant: b.plant, at: this.o.at, turn: this.o.turn });
+    this.g.stand({ ...c, L: hand.L || c.L, R: hand.R || c.R, dt, drop: this.drop, t: this.t, noClub: !b.club, clubHand: b.clubHand, plant: b.plant, at: this.o.at, turn: this.o.turn });
     if (this.blow > 0) { this.blow -= dt; if (this.blow > .15 && this.o.smoke) this.o.smoke(this.g, dt, Math.min(1, this.blow / 1.1)); }
   }
 }

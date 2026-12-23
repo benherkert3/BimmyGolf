@@ -8,6 +8,9 @@ export function note(all, rid, name, d, unit, go, o = {}, t = Date.now()) { // o
   const r = all[rid] ??= { n: name, w: 0, l: 0, t: 0, s: 0, log: [] }; if (r.go === go) return r; r.go = go; r.n = name; r.at = t; r[d > 0 ? 'w' : d < 0 ? 'l' : 't']++; r.s = d > 0 ? Math.max(0, r.s) + 1 : d < 0 ? Math.min(0, r.s) - 1 : 0; r.log = [{ t, d, unit, ...o }, ...(r.log || [])].slice(0, 20);
   if (d > (r.b?.d || 0)) r.b = { d, unit }; if (-d > (r.x?.d || 0)) r.x = { d: -d, unit }; const keys = Object.keys(all); if (keys.length > 40) delete all[keys.sort((a, b) => (all[a].at || 0) - (all[b].at || 0))[0]]; return r;
 }
+// A finished cup night between two players: d above 0 when I came out ahead.
+export function cupNote(all, rid, name, d, id) { const r = all[rid] ??= { n: name, w: 0, l: 0, t: 0, s: 0, log: [], at: Date.now() }; if (r.cup === id) return r; r.cup = id; r.cups ??= [0, 0]; if (d) r.cups[d > 0 ? 0 : 1]++; return r; }
+export const cups = r => r.cups?.some(Boolean) ? `Cup nights ${r.cups[0]}\u2013${r.cups[1]}` : '';
 const many = (n, u) => `${n} ${u}${n === 1 ? '' : u === 'hole' || u === 'skin' || u === 'shot' ? 's' : ''}`;
 export const tally = r => `${r.w}\u2013${r.l}${r.t ? `\u2013${r.t}` : ''}`;
 export const streak = r => r.s > 1 ? `You won the last ${r.s}` : r.s < -1 ? `${r.n} won the last ${-r.s}` : r.s === 1 ? 'You won last time' : r.s === -1 ? `${r.n} won last time` : 'Tied last time';
