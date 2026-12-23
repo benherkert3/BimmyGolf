@@ -1,10 +1,11 @@
 // Online games on an ordinary website, with no account and no server of our own. Players' states travel through free public
 // message relays (MQTT over a web socket). Both relays carry everything, so either can fail. The relays are open to anyone, so
 // every message is encrypted with a key made from the game code, and rooms have scrambled names.
-const RELAYS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'], BEAT = 4000, GONE = 14000, QUIET = 16000, MAX = 8000, enc = new TextEncoder(), dec = new TextDecoder();
-const join = (...a) => { const o = new Uint8Array(a.reduce((n, b) => n + b.length, 0)); let i = 0; for (const b of a) { o.set(b, i); i += b.length; } return o; }, text = s => { const b = enc.encode(s); return join([b.length >> 8, b.length & 255], b); };
-const packet = (head, body) => { const n = []; let l = body.length; do { let d = l % 128; l = Math.floor(l / 128); if (l) d |= 128; n.push(d); } while (l); return join([head, ...n], body); }, rand = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => (b % 36).toString(36)).join('');
-class Pipe {
+export const RELAYS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'], MAX = 8000; const BEAT = 4000, GONE = 14000, QUIET = 16000;
+const enc = new TextEncoder(), dec = new TextDecoder();
+export const join = (...a) => { const o = new Uint8Array(a.reduce((n, b) => n + b.length, 0)); let i = 0; for (const b of a) { o.set(b, i); i += b.length; } return o; }, text = s => { const b = enc.encode(s); return join([b.length >> 8, b.length & 255], b); };
+export const packet = (head, body) => { const n = []; let l = body.length; do { let d = l % 128; l = Math.floor(l / 128); if (l) d |= 128; n.push(d); } while (l); return join([head, ...n], body); }, rand = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => (b % 36).toString(36)).join('');
+export class Pipe {
   constructor(url, hub) { this.url = url; this.hub = hub; this.tries = 0; this.open(); }
   open() {
     clearTimeout(this.tm); this.up = false; this.buf = new Uint8Array(0); let ws; try { ws = this.ws = new WebSocket(this.url, 'mqtt'); } catch { return; } ws.binaryType = 'arraybuffer'; this.heard = Date.now();
@@ -19,6 +20,7 @@ class Pipe {
   sub(t) { this.raw(packet(0x82, join([0, 1], text(t), [0]))); } unsub(t) { this.raw(packet(0xa2, join([0, 2], text(t)))); } pub(t, b) { this.raw(packet(0x30, join(text(t), b))); }
   // Ask for a sign of life. A socket can look open long after a phone slept or changed network, so after waking it gets only a moment to answer.
   check(woke) { const quiet = Date.now() - this.heard, s = this.ws?.readyState; if (s === undefined || s > 1 || quiet > QUIET) return this.again(); this.raw(new Uint8Array([0xc0, 0])); if (woke) { const w = this.ws, t = Date.now(); setTimeout(() => { if (this.ws === w && this.heard < t) this.again(); }, 2500); } }
+  end() { clearTimeout(this.tm); const w = this.ws; this.ws = null; this.up = false; try { w?.close(); } catch { } }
   again() { const w = this.ws; this.ws = null; try { w?.close(); } catch { } this.tries = 0; this.open(); }
 }
 class Room { // the same calls as the other two ways to connect
@@ -36,12 +38,13 @@ class Room { // the same calls as the other two ways to connect
   on(f) { this.fns.add(f); f(); return () => this.fns.delete(f); }
   leave() { if (this.gone) return; this.gone = true; clearInterval(this.beat); this.fns.clear(); this.say(true).finally(() => { for (const p of this.hub.pipes) p.unsub(this.topic); if (this.hub.rooms.get(this.topic) === this) this.hub.rooms.delete(this.topic); }); }
 }
+// A code becomes a scrambled address and a key. Slow on purpose, so codes cannot be guessed in bulk.
+export async function secret(name) { const base = await crypto.subtle.importKey('raw', enc.encode('bimmygolf ' + name.toLowerCase()), 'PBKDF2', false, ['deriveBits']), bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('bimmygolf online 1'), iterations: 100000 }, base, 384)); return { topic: 'bimmygolf/1/' + Array.from(bits.subarray(0, 16), b => b.toString(16).padStart(2, '0')).join(''), key: await crypto.subtle.importKey('raw', bits.subarray(16), 'AES-GCM', false, ['encrypt', 'decrypt']) }; }
 export async function relay(urls = RELAYS) {
   if (!globalThis.crypto?.subtle || !globalThis.WebSocket) return null; const hub = { rooms: new Map(), pipes: [], ready() { } }; const ok = await new Promise(done => { hub.ready = () => done(true); hub.pipes = urls.map(u => new Pipe(u, hub)); setTimeout(done, 9000, false); }); hub.ready = () => { };
   if (!ok) { for (const p of hub.pipes) { clearTimeout(p.tm); const w = p.ws; p.ws = null; try { w.close(); } catch { } } return null; }
   const wake = () => { if (document.hidden) return; for (const p of hub.pipes) p.check(true); for (const r of hub.rooms.values()) r.say(); }; setInterval(() => { for (const p of hub.pipes) p.check(); }, 6000); document.addEventListener('visibilitychange', wake); addEventListener('online', wake); addEventListener('pageshow', wake);
   return { kind: 'relay', up: () => hub.pipes.some(p => p.up), wake, lobby: { set: async () => { }, peers: () => [], on: () => () => { }, leave() { } }, hub, join: async name => {
-    const base = await crypto.subtle.importKey('raw', enc.encode('bimmygolf ' + name.toLowerCase()), 'PBKDF2', false, ['deriveBits']), bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('bimmygolf online 1'), iterations: 100000 }, base, 384)), topic = 'bimmygolf/1/' + Array.from(bits.subarray(0, 16), b => b.toString(16).padStart(2, '0')).join('');
-    const r = new Room(hub, topic, await crypto.subtle.importKey('raw', bits.subarray(16), 'AES-GCM', false, ['encrypt', 'decrypt'])); hub.rooms.get(topic)?.leave(); hub.rooms.set(topic, r); for (const p of hub.pipes) p.sub(topic); return r;
+    const { topic, key } = await secret(name), r = new Room(hub, topic, key); hub.rooms.get(topic)?.leave(); hub.rooms.set(topic, r); for (const p of hub.pipes) p.sub(topic); return r;
   } };
 }
