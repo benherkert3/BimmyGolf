@@ -1,6 +1,15 @@
 # Changelog
 
-Each finished build that goes to the shared link gets an entry here.
+Each finished build that goes to the website and the shared Claude link gets an entry here.
+
+## v0.3.3 (23 December 2026)
+
+### Changed
+- Bill is now Bill Craps, in existing careers too.
+
+### Fixed
+- The website now checks for a new version when it opens, when you come back to the main menu and when you choose Online, and loads it by itself. Before, an open or saved copy could stay on the old version and say online play is not available.
+- On the Claude page, the message shown when online play cannot start now points to the website.
 
 ## v0.3.2 (23 December 2026)
 

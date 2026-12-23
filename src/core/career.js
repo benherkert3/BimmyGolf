@@ -51,7 +51,10 @@ export const goalText = (c, g) => g.text.replace('{n}', g.n).replace('{r}', c.ri
 const count = (c, k, n = 1) => { c.sn[k] = (c.sn[k] || 0) + n; };
 function goals(c, out) { for (const g of c.goals) if (!g.done && (c.sn[g.k] || 0) >= g.n) { g.done = true; c.points += g.pts; out?.news.push(`Goal reached: ${goalText(c, g).toLowerCase().replace(c.rival.name.toLowerCase(), c.rival.name)}. +${g.pts} skill points`); } }
 function milestones(c, out) { for (const [id, name, , test] of MILES) if (!c.miles[id] && test(c, out)) { c.miles[id] = c.year; if (out) { c.points += 3; out.news.push(`Milestone: ${name}. +3 skill points`); } if (id === 'hall') mail(c, 'Hall of Fame', 'The call', 'Fifteen wins, three majors. The committee did not need long. Bring a speech, and somebody who knew you at Rancho Park.'); } }
+const RENAMED = { 'Dylan Lamson': 'Dylan “Lammy” Lamson', Bill: 'Bill Craps' }; // golfers whose names changed after careers were saved
+const rename = c => { if (c?.look?.id === 'bill' && RENAMED[c.name] && !c.event) c.name = c.look.name = RENAMED[c.name]; }; // a career played as one of them, between events
 export function upgrade(c) { // careers saved by earlier versions
+  rename(c);
   if (!c || c.v >= 2) return c; const nm = n => n === 'The Old Course Championship' ? 'The Links Championship' : n; c.v = 2; c.length = 'short'; c.caddie = null; c.press = null; c.miles = {}; c.rival.heat = 0;
   c.stats = { matchWins: 0, cups: 0, regions: [], courses: [], ...c.stats }; c.stats.majors = c.stats.majors.map(nm); c.invites = c.invites.map(nm); c.trophies.forEach(t => t.name = nm(t.name)); c.log.forEach(t => t.name = nm(t.name)); if (c.event) c.event.name = nm(c.event.name);
   newSeason(c); c.plan = TOURS[c.tour].events.filter(e => e.core).map(lean); milestones(c, null); return c; // same events, order and courses until the season ends
@@ -100,8 +103,9 @@ export function simHole(r, skill, d, par, hcp = 9, sd = .57) {
 export const blockFor = (n, round, rounds, r) => { if (n >= 18) return [...Array(18).keys()]; const last = 18 - n, s = round === rounds - 1 ? last : round === 0 ? 0 : Math.min(last, Math.floor(r() * (18 / n)) * n); return Array.from({ length: n }, (_, i) => s + i); };
 const SHIFT = { relaxed: -1.6, standard: 0, tour: .8 };
 export function startEvent(c, idx) {
+  rename(c);
   const e = nextEvent(c), T = TOURS[e.invite ? 'pro' : c.tour], key = e.invite ? 'pro' : c.tour, r = rng(c.seed + c.season * 101 + c.week * 7 + key.length * 13);
-  c.pool[key] ??= people(T.field + 12, T.skill, c.seed + key); for (const p of c.pool[key]) if (p.name === 'Dylan Lamson') p.name = 'Dylan “Lammy” Lamson'; const have = new Set(c.pool[key].map(p => p.name)); if (REGULARS.some(n => !have.has(n) && n !== c.name)) { const add = people(REGULARS.length, T.skill, c.seed + key + 'r').filter(p => !have.has(p.name)); c.pool[key].splice(-add.length, add.length, ...add.map((p, i) => ({ ...p, pts: c.pool[key].at(-1 - i)?.pts || 0 }))); } let pool = c.pool[key].filter(p => p.name !== c.name);
+  c.pool[key] ??= people(T.field + 12, T.skill, c.seed + key); for (const p of c.pool[key]) p.name = RENAMED[p.name] || p.name; const have = new Set(c.pool[key].map(p => p.name)); if (REGULARS.some(n => !have.has(n) && n !== c.name)) { const add = people(REGULARS.length, T.skill, c.seed + key + 'r').filter(p => !have.has(p.name)); c.pool[key].splice(-add.length, add.length, ...add.map((p, i) => ({ ...p, pts: c.pool[key].at(-1 - i)?.pts || 0 }))); } let pool = c.pool[key].filter(p => p.name !== c.name);
   if (e.top) pool = pool.sort((a, b) => b.pts - a.pts); else { pool.sort(() => r() - .5); pool.sort((a, b) => REGULARS.includes(b.name) - REGULARS.includes(a.name)); }
   const n = (e.top || T.field) - 2, players = pool.slice(0, n).map(p => ({ name: p.name, skill: p.skill + r.gauss() * .45 + (key === 'pro' ? Math.min(3.2, c.stats.wins * .07) : 0) + (e.boost || 0) + (e.major ? .3 : 0) }));
   players.push({ name: c.rival.name, rival: true, skill: mid(T) + (T.skill[1] - mid(T)) * .55 + (c.rival.heat || 0) + r.gauss() * .9 }); players.push({ name: c.name, me: true, skill: 0 });
