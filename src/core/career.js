@@ -2,6 +2,8 @@
 import { rng, clamp, lerp } from './rng.js';
 
 import { TOURS, DIFF, RIVALS, REGULARS, BRANDS, CADDIES, GOALS, MILES, PRESS, NOTES } from './season.js';
+import * as Feud from './feuds.js';
+export { Feud };
 export { TOURS, DIFF, RIVALS, REGULARS, CADDIES, MILES, PRESS };
 
 export const ATTRS = [['power', 'Power', 'Distance with every club'], ['accuracy', 'Driving accuracy', 'Straighter tee shots'], ['irons', 'Irons', 'Tighter approaches'], ['short', 'Short game', 'Wedges, chips and flops'], ['putting', 'Putting', 'Truer line and pace'], ['recovery', 'Recovery', 'Escaping rough, sand and trees']];
@@ -28,7 +30,7 @@ function people(n, [lo, hi], seed) {
 }
 export function newCareer({ name, style = 'balanced', look = {}, difficulty = 'standard', holes = 3, length = 'full' }) {
   const seed = Math.floor(Math.random() * 1e9), rival = rng(seed).pick(RIVALS);
-  const c = { v: 2, length, seed, name: name || 'Alex Reed', style, look, difficulty, holes, attr: { ...STYLES[style].a }, gear: { driver: 0, irons: 0, wedges: 0, putter: 0 }, points: 0, money: 250, energy: 100, fans: 0, tour: 'amateur', season: 1, week: 0, year: 2027, pts: 0, amPts: 0, exempt: 0, invites: [], pool: {}, rival: { name: rival[0], note: rival[1], ahead: 0, behind: 0, pts: 0, heat: 0 }, caddie: null, press: null, miles: {}, form: null, sponsor: null, offer: null, prepped: false, boost: null, rank: null, rankPts: 0, event: null,
+  const c = { v: 2, bets: {}, length, seed, name: name || 'Alex Reed', style, look, difficulty, holes, attr: { ...STYLES[style].a }, gear: { driver: 0, irons: 0, wedges: 0, putter: 0 }, points: 0, money: 250, energy: 100, fans: 0, tour: 'amateur', season: 1, week: 0, year: 2027, pts: 0, amPts: 0, exempt: 0, invites: [], pool: {}, rival: { name: rival[0], note: rival[1], ahead: 0, behind: 0, pts: 0, heat: 0 }, caddie: null, press: null, miles: {}, form: null, sponsor: null, offer: null, prepped: false, boost: null, rank: null, rankPts: 0, event: null,
     stats: { events: 0, wins: 0, majors: [], topTens: 0, cuts: 0, earnings: 0, best: null, drive: 0, fw: 0, fwN: 0, gir: 0, holes: 0, putts: 0, birdies: 0, eagles: 0, aces: 0, matchWins: 0, cups: 0, regions: [], courses: [] }, trophies: [], log: [], inbox: [] };
   newSeason(c);
   mail(c, 'Marta Quill, coach', 'First tee', `The City Amateur is at Rancho Park. Nothing fancy: a city course and forty golfers who all think they are the next big thing. Finish well this season and you earn a start in the National Amateur. You do not have to play every week: skip one when you are tired.`);
@@ -42,7 +44,7 @@ const venue = (c, e) => e.venues ? { ...e, course: e.venues[(c.season - 1 + c.se
 const lean = ({ venues, core, every, ...e }) => e;
 export const reseason = c => newSeason(c);
 function newSeason(c) { // the schedule, this season's counters and three goals from the coach
-  c.plan = TOURS[c.tour].events.filter(e => (c.length === 'full' || e.core) && (!e.every || c.season % e.every === 0)).map(e => lean(venue(c, e))); c.sn = {}; c.goals = []; if (c.tour === 'qschool') return;
+  c.plan = TOURS[c.tour].events.filter(e => (c.length === 'full' || e.core) && (!e.every || c.season % e.every === 0)).map(e => lean(venue(c, e))); c.sn = {}; c.goals = []; Feud.openFeuds(c, c.plan.filter(e => e.format !== 'cup').length); if (c.tour === 'qschool') return;
   const holes = c.plan.reduce((a, e) => a + e.rounds, 0) * c.holes * .8, r = rng(c.seed + 'goals' + c.season + c.tour), per = { birdies: .17, gir: .42, fw: .32, oneputt: .3 }, ok = GOALS.filter(g => !(['major10'].includes(g[2]) && c.tour !== 'pro') && !(g[2] === 'links20' && !c.plan.some(e => LINKS.has(e.course))) && !(g[2] === 'matches' && !c.plan.some(e => e.format)) && !(g[2] === 'cuts' && c.tour !== 'pro'));
   while (c.goals.length < 3 && ok.length) { const [id, text, k, n, pts] = ok.splice(Math.floor(r() * ok.length), 1)[0]; c.goals.push({ id, k, n: per[k] ? Math.max(3, Math.round(holes * per[k])) : n, pts, text, done: false }); }
 }
@@ -54,7 +56,7 @@ function milestones(c, out) { for (const [id, name, , test] of MILES) if (!c.mil
 const RENAMED = { 'Dylan Lamson': 'Dylan “Lammy” Lamson', Bill: 'Bill Craps' }; // golfers whose names changed after careers were saved
 const rename = c => { if (c?.look?.id === 'bill' && RENAMED[c.name] && !c.event) c.name = c.look.name = RENAMED[c.name]; }; // a career played as one of them, between events
 export function upgrade(c) { // careers saved by earlier versions
-  rename(c);
+  rename(c); if (c?.v >= 2 && !c.bets) Feud.openFeuds(c, schedule(c).slice(c.week).filter(e => e.format !== 'cup').length); // careers from before the season bets join in from this week
   if (!c || c.v >= 2) return c; const nm = n => n === 'The Old Course Championship' ? 'The Links Championship' : n; c.v = 2; c.length = 'short'; c.caddie = null; c.press = null; c.miles = {}; c.rival.heat = 0;
   c.stats = { matchWins: 0, cups: 0, regions: [], courses: [], ...c.stats }; c.stats.majors = c.stats.majors.map(nm); c.invites = c.invites.map(nm); c.trophies.forEach(t => t.name = nm(t.name)); c.log.forEach(t => t.name = nm(t.name)); if (c.event) c.event.name = nm(c.event.name);
   newSeason(c); c.plan = TOURS[c.tour].events.filter(e => e.core).map(lean); milestones(c, null); return c; // same events, order and courses until the season ends
@@ -107,7 +109,7 @@ export function startEvent(c, idx) {
   const e = nextEvent(c), T = TOURS[e.invite ? 'pro' : c.tour], key = e.invite ? 'pro' : c.tour, r = rng(c.seed + c.season * 101 + c.week * 7 + key.length * 13);
   c.pool[key] ??= people(T.field + 12, T.skill, c.seed + key); for (const p of c.pool[key]) p.name = RENAMED[p.name] || p.name; const have = new Set(c.pool[key].map(p => p.name)); if (REGULARS.some(n => !have.has(n) && n !== c.name)) { const add = people(REGULARS.length, T.skill, c.seed + key + 'r').filter(p => !have.has(p.name)); c.pool[key].splice(-add.length, add.length, ...add.map((p, i) => ({ ...p, pts: c.pool[key].at(-1 - i)?.pts || 0 }))); } let pool = c.pool[key].filter(p => p.name !== c.name);
   if (e.top) pool = pool.sort((a, b) => b.pts - a.pts); else { pool.sort(() => r() - .5); pool.sort((a, b) => REGULARS.includes(b.name) - REGULARS.includes(a.name)); }
-  const n = (e.top || T.field) - 2, players = pool.slice(0, n).map(p => ({ name: p.name, skill: p.skill + r.gauss() * .45 + (key === 'pro' ? Math.min(3.2, c.stats.wins * .07) : 0) + (e.boost || 0) + (e.major ? .3 : 0) }));
+  const n = (e.top || T.field) - 2, players = pool.slice(0, n).map(p => ({ name: p.name, skill: p.skill + r.gauss() * .45 + (key === 'pro' ? Math.min(3.2, c.stats.wins * .07) : 0) + (e.boost || 0) + (e.major ? .3 : 0) + Feud.edge(c, p.name, c.week === schedule(c).length - 1) }));
   players.push({ name: c.rival.name, rival: true, skill: mid(T) + (T.skill[1] - mid(T)) * .55 + (c.rival.heat || 0) + r.gauss() * .9 }); players.push({ name: c.name, me: true, skill: 0 });
   const par = idx[e.course].holes;
   c.event = { ...e, key, round: 0, players: players.map(p => ({ ...p, rounds: [], cur: [] })), par: par.map(h => h.par), hcp: par.map(h => h.hcp || 9), wind: 0, card: [], done: false, cut: null, region: idx[e.course].region, back: 0, led: true };
@@ -178,7 +180,7 @@ export function finishEvent(c, playoffWon = null) { // settle the result; return
   if (wonIt && e.format === 'cup') { S.cups++; c.trophies.push({ name: e.name, year: c.year, course: e.course, major: false }); }
   else if (wonIt) { S.wins++; count(c, 'wins'); if (e.format) S.matchWins++; c.trophies.push({ name: e.name, year: c.year, course: e.course, major: !!e.major, score: me.score }); if (e.major) { S.majors.push(e.name); c.exempt = Math.max(c.exempt, 5); } else if (e.key === 'pro') c.exempt = Math.max(c.exempt, 2); }
   c.log.unshift({ name: e.name, year: c.year, pos: me.out ? 'MC' : (me.tie ? 'T' : '') + me.pos, score: me.score, text: e.format === 'cup' ? e.tally.join(' to ') : e.format ? `${e.path.filter(m => m.text.startsWith('Won')).length} won` : undefined, money: out.money }); c.log.length = Math.min(c.log.length, 60);
-  story(c, e, me, rv, out); sponsor(c, me, out); c.event = null; c.energy = clamp(c.energy + 6, 0, 100);
+  Feud.meet(c, e, b, out); story(c, e, me, rv, out); sponsor(c, me, out); c.event = null; c.energy = clamp(c.energy + 6, 0, 100);
   c.rank = worldRank(c); goals(c, out); milestones(c, out); press(c, e, me, rv); if (rng(c.seed + 'note' + S.events)() < .22) { const r = rng(c.seed + 'n' + S.events), n = r.pick(NOTES); if (n[0] !== c.name) mail(c, ...n); } advance(c, out, me); return out;
 }
 function press(c, e, me, rv) { // sometimes a reporter wants a word
@@ -208,7 +210,7 @@ export const canTurnPro = c => c.tour === 'amateur' && !c.event && (c.amPts >= 7
 function shift(c, tour) { c.tour = tour; c.week = 0; c.pts = 0; c.rival.pts = 0; for (const k in c.pool) for (const p of c.pool[k]) { p.carry = p.pts * .5; p.pts = 0; } newSeason(c); }
 export function turnPro(c) { shift(c, 'qschool'); c.invites = []; mail(c, 'Marta Quill, coach', 'Professional', 'It is a job now. Four rounds at Sawgrass: top ten earns a World Tour card, everyone else starts on the Development Tour.'); }
 function endSeason(c, out, me) {
-  const st = standings(c), pos = st.find(r => r.me).pos, was = c.tour; let to = was, msg;
+  const st = standings(c), pos = st.find(r => r.me).pos, was = c.tour; let to = was, msg; Feud.settle(c, out);
   if (was === 'amateur') { msg = c.amPts >= 300 ? 'You are one of the best amateurs in the country. It may be time to turn professional.' : 'Season over. Play another amateur year or take your chances at Qualifying School.'; }
   else if (was === 'qschool') { to = me && !me.out && me.pos <= 10 ? 'pro' : 'dev'; msg = to === 'pro' ? 'Top ten at Q-School. You have a World Tour card.' : 'No tour card this time. You will play the Development Tour, where the top ten graduate.'; }
   else if (was === 'dev') { to = pos <= 10 ? 'pro' : 'dev'; msg = to === 'pro' ? `You finished ${pos} on the Development Tour. Welcome to the World Tour.` : `You finished ${pos} on the Development Tour. The top ten graduate, so it is another season here.`; }

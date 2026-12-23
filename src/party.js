@@ -6,6 +6,7 @@ import { LEVELS } from './play.js';
 import { nextUp, honours, decided } from './core/match.js';
 import { HOLED, OPEN } from './core/shots.js';
 import { vapes } from './core/looks.js';
+import { audio } from './audio.js';
 const $ = s => document.querySelector(s), IDLE = ['cane', 'both', 'pocket', 'easy'];
 const fresh = p => ({ strokes: 0, done: false, ball: p, stats: { fw: null, gir: false, putts: 0, drive: 0 }, seen: 0, recs: [] });
 export class Party {
@@ -15,10 +16,10 @@ export class Party {
   }
   async ready() { // build everyone before the first tee
     const real = this.players.filter(p => p.kind !== 'ghost' && (this.order !== 'together' || p.kind === 'me')); await Promise.all(real.map(async p => { const g = p.g = new Golfer(p.look, { fine: this.w.quality > 1 && real.length < 3 }); g.g.visible = false; this.w.scene.add(g.g); await g.ready; }));
-    $('#party').hidden = false; this.board();
+    $('#party').hidden = false; $('#btnTalk').hidden = !this.talk; this.board();
   }
   end() {
-    if (this.ended) return; this.ended = true; clearTimeout(this.tm); clearInterval(this.poll); this.rivals.clear(); this.w.swap(this.own); this.own.g.visible = false; for (const p of this.players) if (p.g) { this.w.cast = this.w.cast.filter(q => q !== p.g); this.w.scene.remove(p.g.g); p.g.dispose(); } $('#party').hidden = $('#turn').hidden = true;
+    if (this.ended) return; this.ended = true; clearTimeout(this.tm); clearInterval(this.poll); this.rivals.clear(); this.w.swap(this.own); this.own.g.visible = false; for (const p of this.players) if (p.g) { this.w.cast = this.w.cast.filter(q => q !== p.g); this.w.scene.remove(p.g.g); p.g.dispose(); } for (const p of this.players) { clearTimeout(p.sayT); if (p.guest) { this.w.leave(p.guest); p.guest = null; } } $('#party').hidden = $('#turn').hidden = true;
   }
   get k() { return this.play.k; }
   hole(play) {
@@ -52,7 +53,7 @@ export class Party {
   }
   ghost(g, n) { const r = g.st.recs[n]; if (!r) return; const from = n ? g.st.recs[n - 1].next : this.play.f.teePos; g.st.strokes = r.strokes; g.st.ball = { ...r.next }; if (r.flags & HOLED) { g.st.done = true; g.card[this.k] = r.strokes; } this.rivals.fly(g.id, r, from, () => this.board()); }
   // ---- shots from other devices. n: { k, card, recs }
-  heard(id, n) { const p = this.players.find(q => q.id === id && q.kind === 'far'); if (!p || this.ended || !n) return; p.net = n; p.gone = false; p.at = performance.now(); if (p.st) { if (this.order === 'together') this.absorb(p, false); else if (this.wait === p) this.follow(p); if (this.sheet) this.onChange?.(); this.board(); } }
+  heard(id, n) { const p = this.players.find(q => q.id === id && q.kind === 'far'); if (!p || this.ended || !n) return; p.net = n; p.gone = p.away = false; for (let i = 0; i < (this.play.k || 0); i++) p.card[i] ??= n.card[i] ?? null; /* holes they finished while out of touch */ if (p.st) { if (this.order === 'together') this.absorb(p, false); else if (this.wait === p) this.follow(p); if (this.sheet) this.onChange?.(); this.board(); } }
   apply(p, r) { const f = this.play.f; p.st.strokes = r.strokes; p.st.ball = { x: r.next.x, z: r.next.z, y: f.height(r.next.x, r.next.z) }; p.st.seen = p.st.recs.indexOf(r) + 1; if (r.flags & HOLED) { p.st.done = true; p.card[this.k] = r.strokes; } }
   // They have already moved on: take their score for this hole as it stands.
   passed(p) { const n = p.net; if (!n || p.st.done) return p.st.done; if (n.k > this.k || n.over) { const v = n.card[this.k]; p.st.done = true; p.card[this.k] = v ?? this.play.h.par + 5; p.st.strokes = p.card[this.k]; return true; } return false; }
@@ -67,6 +68,16 @@ export class Party {
   arrive(p, n, t) { // the shot has landed here; its official result may be a moment behind
     if (this.ended) return; if (this.passed(p)) return this.turn(); const r = p.net?.k === this.k ? p.net.recs[n] : null; if (!r || r.flags & OPEN) { if (t < 40) { this.tm = setTimeout(() => this.arrive(p, n, t + 1), 250); return; } return this.follow(p); } p.st.recs = p.net.recs; this.apply(p, r); this.w.placeBall({ ...p.st.ball, y: p.st.ball.y + .0213 }); this.board(); const d = r.strokes - this.play.h.par; if (r.flags & HOLED) this.hud.banner([`${p.name}: ${r.strokes}`, d < -1 ? 'Eagle or better' : d === -1 ? 'Birdie' : d === 0 ? 'Par' : d === 1 ? 'Bogey' : `${d} over`], d < 0 ? 'good' : ''); const run = this.play.run; this.tm = setTimeout(() => this.play.run === run && this.turn(), r.flags & HOLED ? 1500 : 800);
   }
+  // Trash talk: a line by their name, and a move by their golfer wherever they can be seen.
+  emote(p, act, text) {
+    if (this.ended) return; if (text) { p.says = text; clearTimeout(p.sayT); p.sayT = setTimeout(() => { p.says = null; if (!this.ended) this.board(); }, 4000); this.board(); if (this.sheet) this.hud.toast(`${p.name}: ${text}`); }
+    const P = this.play, w = this.w; if (!act || this.sheet || !['aim', 'wait'].includes(P.state)) return; if (p === this.up && p.g && w.golfer === p.g) { w.before(act, audio.vape); return; } if (p.g?.g.visible && w.cast.includes(p.g) && p.g.act) { p.g.act.play(act); return; } this.cameo(p, act);
+  }
+  async cameo(p, act) { // they pop up beside the ball for a moment
+    let g = p.g || p.guest; if (!g) { if (p.making) return; p.making = true; try { g = new Golfer(p.look, { fine: false }); g.g.visible = false; await g.ready; } catch { return; } finally { p.making = false; } if (this.ended) return g.dispose(); this.w.scene.add(g.g); p.guest = g; }
+    const P = this.play, f = P.f, b = P.ball; if (this.sheet || !['aim', 'wait'].includes(P.state) || this.w.golfer === g) return; const a = Math.atan2(this.w.wl.x - this.w.wp.x, -(this.w.wl.z - this.w.wp.z)), s = Math.sin(a), c = Math.cos(a), tall = innerWidth < innerHeight, on = tall ? 2.5 : 1.6, side = tall ? 1.05 : 2.1, x = b.x + s * on + c * side, z = b.z - c * on + s * side; if (!f.inBounds(x, z) || f.isWater(x, z)) return;
+    if (!this.w.cast.includes(g)) this.w.cast.push(g); this.w.put(g, x, z, Math.atan2(-c, -s)); const A = g.act = new Actor(g, 'easy', { smoke: this.w.smoke, sound: audio.vape, idle: false }), off = () => { if (this.pop?.g !== g) return; this.pop = null; if (g === p.g) this.rest(p); else { g.g.visible = false; this.w.cast = this.w.cast.filter(q => q !== g); } }; if (this.pop && this.pop.g !== g) this.pop.off(); this.pop = { g, off, t: 7 }; A.play(act, 1, () => setTimeout(off, 350));
+  }
   drop(id) { const p = this.players.find(q => q.id === id); if (!p) return; p.gone = true; if (p.st && !p.st.done) p.card[this.k] = null; this.board(); if (this.wait === p) { this.wait = null; this.turn(); } if (this.sheet) this.onChange?.(); }
   // ---- end of a hole
   finish() { this.over = true; this.wait = null; this.say(null); this.play.hud.show(false); for (const g of this.players) if (g.kind === 'ghost') { const l = g.st.recs.at(-1); if (l) { g.st.done = true; g.card[this.k] = l.strokes; } } this.sheet = true; this.share(); this.board(); this.onHole(); }
@@ -75,7 +86,7 @@ export class Party {
   next() { const P = this.play; this.sheet = false; if (this.complete) return true; P.k++; P.hole(); return false; }
   share(over) { if (!this.send) return; const m = this.me[0]; this.send({ k: this.k, card: m.card, recs: m.st.recs, over: !!over }); }
   // ---- on screen
-  tick(dt) { this.rivals.tick(dt); this.rivals.draw(this.play.state === 'swing' || this.play.state === 'intro' || this.sheet); }
+  tick(dt) { if (this.pop && ((this.pop.t -= dt) < 0 || this.sheet || !['aim', 'wait', 'paused'].includes(this.play.state))) this.pop.off(); this.rivals.tick(dt); this.rivals.draw(this.play.state === 'swing' || this.play.state === 'intro' || this.sheet); }
   say(t, ms) { const e = $('#turn'); clearTimeout(this.st); e.hidden = !t; if (t) { e.textContent = t; if (ms) this.st = setTimeout(() => e.hidden = true, ms); } }
-  board() { const e = $('#party'), pars = this.play.o?.holes?.map(i => this.play.o.course.holes[i].par) || []; e.replaceChildren(...this.players.map(p => { const d = document.createElement('div'), s = p.card.reduce((a, v, k) => v == null ? a : a + v - pars[k], 0), n = document.createElement('span'), b = document.createElement('b'), i = document.createElement('i'); i.style.background = p.colour; n.textContent = p.name; b.textContent = s ? (s > 0 ? '+' : '\u2212') + Math.abs(s) : 'E'; d.append(i, n, b); d.className = (p === this.up && !this.sheet && this.order !== 'together' ? 'up' : '') + (p.gone ? ' gone' : ''); return d; })); }
+  board() { const e = $('#plates'), pars = this.play.o?.holes?.map(i => this.play.o.course.holes[i].par) || []; e.replaceChildren(...this.players.map(p => { const d = document.createElement('div'), s = p.card.reduce((a, v, k) => v == null ? a : a + v - pars[k], 0), n = document.createElement('span'), b = document.createElement('b'), i = document.createElement('i'); i.style.background = p.colour; n.textContent = p.name; b.textContent = s ? (s > 0 ? '+' : '\u2212') + Math.abs(s) : 'E'; d.append(i, n, b); if (p.says) { const q = document.createElement('q'); q.textContent = p.says; d.prepend(q); } d.className = (p === this.up && !this.sheet && this.order !== 'together' ? 'up' : '') + (p.gone ? ' gone' : p.away ? ' away' : ''); return d; })); }
 }

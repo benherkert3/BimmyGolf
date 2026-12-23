@@ -1,6 +1,7 @@
 # Installed packages and build output
 node_modules/
 dist/
+dev-build/
 *.tgz
 
 # Downloaded map and elevation data (rebuilt by tools/fetch.mjs and tools/fetch-dem.mjs)

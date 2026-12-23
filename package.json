@@ -7,6 +7,7 @@
     "test": "node test/net.mjs && node test/size.mjs && node test/tees.mjs && node test/match.mjs && node test/swing.mjs && node test/idle.mjs && node test/lip.mjs && node test/career.mjs",
     "dev": "vite --host",
     "build": "vite build",
+    "build:dev": "vite build --mode kit --outDir dev-build --emptyOutDir",
     "preview": "vite preview --host",
     "lan": "node tools/lan.mjs"
   },

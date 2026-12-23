@@ -1,0 +1,48 @@
+// Season-long bets with Chalmers, Lammy and Bill. Whoever finishes ahead of the other more often by the end of the season wins.
+// Each one opens with a stake, needles you as it goes, gets a reply out of you, and settles up when the season ends.
+import { rng, clamp } from './rng.js';
+export const FEUDS = {
+  chalmers: { name: 'Gary Chalmers', nick: 'Chalmers', stake: 'Loser carries the cooler and baits the hooks all winter',
+    open: ['Season bet', 'Here is the deal. Whoever finishes ahead of the other more times this season wins. Loser carries the cooler and baits the hooks all winter. I already bought the cooler.'],
+    again: ['Same bet, new worms', 'I have been baiting your hooks since last season and I would like my dignity back. Same bet.'], still: ['You still owe me', 'You carried that cooler beautifully. Same bet? I have a bigger cooler.'],
+    up: ['Not worried', 'So you are ahead, {s}. I am not worried. You know what else does not worry? A largemouth bass. Think about that.'], down: ['Smells like bait', '{s} to me. I have started a list of things the cooler is going to hold. It is a heavy list.'], level: ['Dead even', '{s}. I have not slept. That is a lie, I slept in the boat.'],
+    late: ['Weather is turning', '{s} with not much season left. I have stopped fishing before rounds. That is how serious this is.'],
+    ask: ['Chalmers has parked his boat trailer across your practice bay. "You were saying something about my short game?"', [['It is the worst I have ever seen.', 'He laughs for a full minute, then goes and hits two hundred chips.', { heat: .5, fans: 900 }], ['Nothing. Nice boat.', 'He gives you a lure. It works on fish and on nerves.', { energy: 10, heat: -.2 }], ['Move it or I am selling it.', 'He moves it. Eventually. You use the time to putt.', { points: 3 }]]],
+    won: ['The cooler', '{s}. Fine. You win. I will bait every hook until spring. Bring sunscreen and do not say anything clever.', c => { c.energy = 100; c.points += 8; }, 'A week on the water with Chalmers doing the work: full energy, +8 skill points'], lost: ['Mind your back', '{s}. Lift with the legs. No, the cooler first, then the chairs, then the other cooler.', c => { c.energy -= 15; c.points += 2; }, 'You carry the cooler. It is heavier than it looks'] },
+  lamson: { name: 'Dylan “Lammy” Lamson', nick: 'Lammy', stake: 'Loser does leg day with the winner, 5 am, for a month',
+    open: ['BET', 'You and me. Whole season. Most weeks finishing ahead wins. Loser does leg day at 5 am for a month and the winner picks the music.'],
+    again: ['I trained for this', 'All winter I thought about one thing. Well, two things. Squats, and beating you. Run it back.'], still: ['Your knees ok?', 'You walked funny until March. Proud of you. Same bet, heavier plates.'],
+    up: ['Ok ok ok', '{s} to you. I respect it. I also just added a fourth session on Tuesdays, so.'], down: ['Do you even lift', '{s} to me. I have booked the rack for 5 am. Bring water. Bring a towel. Bring somebody to drive you home.'], level: ['Tied is just losing slowly', '{s}. I hate it. I did press-ups in the car park about it.'],
+    late: ['Final set', '{s}. This is the last set of the workout. This is where people quit. I do not know what that word means. Quit, I mean.'],
+    ask: ['Lammy is doing pull-ups on the range netting. "Long drive. You and me. Right now."', [['You are on.', 'You lose by eleven yards and learn something about your hips.', { points: 5, energy: -10 }], ['I will let my scorecard talk.', 'He nods slowly. He writes it on his mirror.', { fans: 700, heat: .4 }], ['After you put your shirt back on.', 'The clip does numbers.', { fans: 2200, heat: .2 }]]],
+    won: ['Respect', '{s}. You earned it. I did the leg day anyway, and I saved you the programme. Take it.', c => { c.attr.power = Math.min(99, c.attr.power + 1); c.points += 6; }, 'Lammy hands over his programme: +1 power, +6 skill points'], lost: ['SEE YOU AT FIVE', '{s}. Do not eat beforehand.', c => { c.energy -= 22; c.points += 4; }, 'A month of 5 am leg days. You are stronger, and you cannot sit down'] },
+  bill: { name: 'Bill Craps', nick: 'Bill Craps', stake: 'Loser buys the hoagies until next season',
+    open: ['Lemme tell you something', 'I seen you swing. It is nice. It is a nice swing. I will beat you more weeks than you beat me and you will buy my lunch till next year. Ask anybody at Dyker Beach what happens when Bill Craps makes a bet.'],
+    again: ['I been eating salad', 'You know what your lunch bill did to me last year? I had to eat at home. My own cooking. Same bet, and this time I am awake.'], still: ['That was a good year', 'Fifty-one hoagies you bought me. I counted. My doctor counted too. Same again?'],
+    up: ['Lucky', '{s} for you. Lucky. I had a guy talking in my backswing. Every week. Different guy.'], down: ['Extra peppers', '{s} for me. Write this down: extra peppers, oil and vinegar, and tell them it is for Bill.'], level: ['What are we, dancing?', '{s}. All tied up. In my day somebody would have settled this behind the cart shed.'],
+    late: ['One more thing', '{s}, and the season is nearly done. I been hustling people since 1974. You know how many I lost at the end? Do not look it up.'],
+    ask: ['Bill leans on your cart. "Kid. Honest. You scared of an old man?"', [['Terrified.', '"Smart kid." He shows you the one-handed bunker shot.', { points: 4, heat: -.2 }], ['You are holding up the group, Bill.', 'He takes four practice swings. Slower ones.', { heat: .4, fans: 900 }], ['Double the peppers says I win.', 'The whole clubhouse hears about it.', { fans: 1800, heat: .2 }]]],
+    won: ['Alright, alright', '{s}. You got me. Come by the practice green, I will show you the flop my uncle taught me. And here is your sandwich.', c => { c.attr.short = Math.min(99, c.attr.short + 1); c.points += 6; }, 'Bill teaches you the family flop shot: +1 short game, +6 skill points'], lost: ['Extra peppers', '{s}. I will take the first one now.', c => { c.money -= Math.min(c.money, c.tour === 'pro' ? 5100 : c.tour === 'dev' ? 900 : 120); c.points += 2; }, 'You buy Bill lunch until next season'] },
+};
+const mail = (c, F, [subject, text], s) => { c.inbox.unshift({ from: F.nick, subject, text: text.replaceAll('{s}', s), unread: true, when: `${c.year}` }); c.inbox.length = Math.min(c.inbox.length, 40); };
+const all = c => Object.keys(FEUDS).filter(k => FEUDS[k].name !== c.name), score = f => `${Math.max(f.w, f.l)}\u2013${Math.min(f.w, f.l)}`;
+export const feudOf = (c, name) => c.feuds?.l.find(f => FEUDS[f.id].name === name);
+export function openFeuds(c, weeks) { // a new season, or a career from before there were bets
+  c.bets ??= {}; if (c.tour === 'qschool' || weeks < 3) { c.feuds = null; return; }
+  c.feuds = { n: weeks, ask: null, l: all(c).map(id => ({ id, w: 0, l: 0, heat: 0, at: 0, last: null })) };
+  c.feuds.l.forEach(f => { const F = FEUDS[f.id], b = c.bets[f.id]; mail(c, F, !b ? F.open : b.last > 0 ? F.again : b.last < 0 ? F.still : F.open, ''); });
+}
+// Closer weeks and hotter words make them play better. The last week of the season brings out their best.
+export const edge = (c, name, last) => { const f = feudOf(c, name); return f ? f.heat + (last ? .7 : 0) : 0; };
+export function meet(c, e, board, out) { // after every event with a leaderboard
+  const S = c.feuds; if (!S || e.format === 'cup') return; const me = board.find(r => r.me), ahead = [], behind = []; S.done = (S.done || 0) + 1;
+  S.l.forEach((f, i) => { const F = FEUDS[f.id], r = board.find(q => q.name === F.name); f.heat *= .75; if (!r) return; const d = me.out && r.out ? 0 : me.out ? -1 : r.out ? 1 : Math.sign(r.pos - me.pos); f.last = d; if (d > 0) { f.w++; ahead.push(F.nick); } if (d < 0) { f.l++; behind.push(F.nick); }
+    const q = S.done / S.n, step = q >= .80 + i * .04 ? 3 : q >= .52 + i * .08 ? 2 : q >= .2 + i * .09 ? 1 : 0; if (step <= f.at || f.w + f.l < 1) return; f.at = step; if (step === 3) mail(c, F, F.late, score(f)); else mail(c, F, f.w > f.l ? F.up : f.w < f.l ? F.down : F.level, score(f)); if (step === 2 && !S.ask) S.ask = f.id; });
+  const j = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l.at(-1) : l[0]; if (ahead.length || behind.length) out.news.push(`Season bets: ${[ahead.length && `ahead of ${j(ahead)}`, behind.length && `behind ${j(behind)}`].filter(Boolean).join(', ')}`);
+}
+export function reply(c, k) { const S = c.feuds, id = S?.ask, a = id && FEUDS[id].ask[1][k]; if (!a) return ''; const f = S.l.find(q => q.id === id), o = a[2]; S.ask = null; f.heat = clamp(f.heat + (o.heat || 0), -.5, 1); c.fans += Math.round((o.fans || 0) * (c.tour === 'pro' ? 1 : .15)); c.points += o.points || 0; c.energy = clamp(c.energy + (o.energy || 0), 0, 100); return a[1]; }
+export function settle(c, out) { // the season is over: pay up
+  const S = c.feuds; if (!S) return; let won = 0, real = 0; for (const f of S.l) { if (f.w + f.l < 2) continue; real++; const F = FEUDS[f.id], d = Math.sign(f.w - f.l), b = c.bets[f.id] ??= { w: 0, l: 0, t: 0 }; b.last = d; b[d > 0 ? 'w' : d < 0 ? 'l' : 't']++; if (!d) { mail(c, F, ['Nobody wins', '{s}. A tie. We both pay, or nobody does. I vote nobody.'], score(f)); continue; } const [s, t, pay, news] = d > 0 ? F.won : F.lost; mail(c, F, [s, t], score(f)); pay(c); out?.news.push(news); if (d > 0) won++; }
+  c.energy = clamp(c.energy, 0, 100); if (real === 3 && won === 3) c.sweep = (c.sweep || 0) + 1; c.feuds = null;
+}
+export const standing = f => f.w === f.l ? f.w ? `Level at ${f.w}\u2013${f.l}` : 'Not started' : f.w > f.l ? `You lead ${f.w}\u2013${f.l}` : `${FEUDS[f.id].nick} leads ${f.l}\u2013${f.w}`;
