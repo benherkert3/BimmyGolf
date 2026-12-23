@@ -43,17 +43,17 @@ function setup(len, put) {
 }
 // ph: 1 top of the backswing, 0 at the ball, -1 finish. dn: 0 going back, 1 coming down. Returns joint targets for Golfer.apply plus the club.
 export function swingPose(ph, dn, len, put, x = null) {
-  const S = setup(len, put), br = x?.br || 0, wag = x?.wag || 0, toe = V(.13, -.075, 0), q = (a, b, c) => new THREE.Quaternion().setFromEuler(new THREE.Euler(a, b, c, 'YXZ')); let hipC, spine, acr, f, H, cd, turn = 0, k, hipT = 0, C;
+  const S = setup(len, put), br = x?.br || 0, wag = x?.wag || 0, toe = V(.13, -.075, 0), q = (a, b, c) => new THREE.Quaternion().setFromEuler(new THREE.Euler(a, b, c, 'YXZ')); let hipC, spine, acr, f, H, cd, turn = 0, k, hipT = 0, C; const hipY = S.hipY - (x?.sink || 0);
   if (put) { // shoulders, arms and putter rock together as one piece
-    const a = ph * .36; hipC = V(S.X, S.hipY + br * .0025, 0); spine = lean(S.tilt, 0); C = chain(hipC, spine); [f, acr] = axes(spine, 0); const ax = V(1, 0, 0), R = v => v.applyAxisAngle(ax, -a); acr = R(acr); f = V().crossVectors(spine, acr).normalize(); H = R(V().subVectors(S.hand, S.C)).add(C); cd = R(S.D.clone()); turn = a; k = [0, 0, 0, 0, 0, 0, 0, .45, -.20, -1, .45, -.20, 1];
+    const a = ph * .36; hipC = V(S.X, hipY + br * .0025, 0); spine = lean(S.tilt, 0); C = chain(hipC, spine); [f, acr] = axes(spine, 0); const ax = V(1, 0, 0), R = v => v.applyAxisAngle(ax, -a); acr = R(acr); f = V().crossVectors(spine, acr).normalize(); H = R(V().subVectors(S.hand, S.C)).add(C); cd = R(S.D.clone()); turn = a; k = [0, 0, 0, 0, 0, 0, 0, .45, -.20, -1, .45, -.20, 1];
   } else {
     const A = ph > 0 ? back(ph) : null, B = ph <= 0 || dn > 0 ? down(ph) : null, w = ph <= 0 ? (ph > -.001 ? dn : 1) : dn; k = A && B ? A.map((v, i) => mix(v, B[i], w)) : B && ph > -.001 ? B.map((v, i) => mix(ADDR[i], v, w)) : A || B; if (x?.k) k = x.k;
-    const thru = Math.max(0, -ph), imp = Math.exp(-((ph / .22) ** 2)) * w, up = ease(.12, 1, thru); hipT = k[1]; hipC = V(S.X + thru * .055, S.hipY + br * .0025 + up * .030 - ease(.1, .6, ph) * (1 - w) * .006, k[2] + wag * .04);
+    const thru = Math.max(0, -ph), imp = Math.exp(-((ph / .22) ** 2)) * w, up = ease(.12, 1, thru); hipT = k[1]; hipC = V(S.X + thru * .055, hipY + br * .0025 + up * .030 - ease(.1, .6, ph) * (1 - w) * .006, k[2] + wag * .04);
     const tilt = mix(S.tilt, .06, up) + br * .006, side = mix(S.side, -.02, ease(0, 1, ph)) + imp * .07 + up * .02; spine = lean(tilt, side); C = chain(hipC, spine); [f, acr] = axes(spine, k[0]);
     H = V().copy(C).addScaledVector(f, k[3]).addScaledVector(spine, k[4]).addScaledVector(acr, k[5]); turn = k[6] * D2R + wag; cd = V().copy(S.D).multiplyScalar(Math.cos(turn)).addScaledVector(S.B, Math.sin(turn));
     const g = 1 - ease(0, .20, Math.abs(ph)); if (g > 0 && !wag) { const dy = BALL.y - H.y, dz = BALL.z - H.z, dx = Math.sqrt(Math.max(.01, S.L * S.L - dy * dy - dz * dz)); H.x = mix(H.x, BALL.x - dx, g); cd.lerp(V(dx, dy, dz).normalize(), g).normalize(); }
   }
-  const low = .028 - (H.y + cd.y * S.L); if (low > 0) H.y += low; // the club brushes the grass, never digs under it
+  const low = .028 - (H.y + cd.y * S.L) + Math.max(0, x?.floor?.(H.x + cd.x * S.L, H.z + cd.z * S.L) || 0); if (low > 0) H.y += low; // the club brushes the grass, never digs under it
   const n = V().crossVectors(cd, S.B).lengthSq() > 1e-6 ? S.n : S.n, cf = V().crossVectors(cd, n).normalize().applyAxisAngle(cd, (k[13] || 0) * ROLL), mat = (d, e) => new THREE.Matrix4().makeBasis(V().crossVectors(d, e), d, e), m0 = mat(S.D, V().crossVectors(S.D, n).normalize()), face = new THREE.Quaternion().setFromRotationMatrix(mat(cd, cf).multiply(m0.transpose()));
   const body = (a, b, c) => V().addScaledVector(f, a).addScaledVector(spine, b).addScaledVector(acr, c).normalize(), thru = put ? 0 : Math.max(0, -ph), bk = put ? 0 : Math.max(0, ph), up = ease(.10, .95, thru), look = Math.max(ease(.22, .85, thru), x?.look || 0), fx = S.foot, w = S.wide;
   const qR = q(0, up * 1.0 - .10, -up * .98), pivot = V(fx, .08, w).add(toe.clone().applyQuaternion(q(0, -.10, 0))), footR = pivot.sub(toe.clone().applyQuaternion(qR));

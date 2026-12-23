@@ -110,7 +110,14 @@ export class Golfer {
     this.S = s;
   }
   // Height of the ground under a point of the golfer's own space.
-  floor(p, xf) { if (!this.under) return 0; const q = xf ? V().copy(p).applyMatrix4(xf) : p; return this.under(q.x, q.z); }
+  floor(p, xf) { if (!this.under) return 0; if (!xf) return this.under(p.x, p.z); const q = V().copy(p).applyMatrix4(xf); return p.y + (this.under(q.x, q.z) - q.y) / xf.elements[5]; }
+  // Set both feet flat on the ground beneath them. Returns how far the hips must sink so the lower leg still reaches: the higher knee bends to suit.
+  plant(s, hip, ha, xf) {
+    if (!this.under) return 0; let sink = 0; const R = (LEN.th + LEN.sh) * .992, e = .07; for (const [k, sg] of [['L', -1], ['R', 1]]) {
+      const f = s['foot' + k], h = (a, b) => clamp(this.floor(V(f.x + a, 0, f.z + b), xf), -.6, .6), y = h(0, 0), dx = hip.x + ha.x * .095 * sg - f.x, dz = hip.z + ha.z * .095 * sg - f.z, r2 = dx * dx + dz * dz, D = Math.max(R, Math.sqrt(r2 + (hip.y - f.y) ** 2)), on = 1 - smooth(.03, .16, f.y - .08), n = V(clamp((h(-e, 0) - h(e, 0)) / (2 * e), -.4, .4) * on, 1, clamp((h(0, -e) - h(0, e)) / (2 * e), -.4, .4) * on).normalize();
+      f.y += y; s['footQ' + k].premultiply(new THREE.Quaternion().setFromUnitVectors(UP, n)); sink = Math.max(sink, hip.y - f.y - Math.sqrt(Math.max(.01, D * D - r2)));
+    } return Math.min(.34, sink);
+  }
   // Last step of every pose: move the whole body if asked, then ease in from the pose before a change.
   finish(xf) {
     const o = this.obj ??= [this.shaft, this.grip, ...Object.values(this.heads)]; if (xf) { for (const b of this.bones) b.matrix.premultiply(xf); const q = new THREE.Quaternion().setFromRotationMatrix(xf); for (const m of o) { m.position.applyMatrix4(xf); m.quaternion.premultiply(q); } }
@@ -141,14 +148,19 @@ export class Golfer {
   club(butt, dir, face) { const len = this.len; this.shaft.position.copy(butt); this.shaft.quaternion.setFromUnitVectors(UP, dir); this.shaft.scale.set(1, len * .93 + .09, 1); this.grip.position.copy(butt); this.grip.quaternion.copy(this.shaft.quaternion); this.grip.scale.set(1, .27, 1); const hd = this.heads[this.kind]; hd.position.copy(this.tip = V().copy(butt).addScaledVector(dir, len * .93 + .09)); if (face) hd.quaternion.copy(face); }
   // phase: 0 address, 1 top of backswing, -1 full finish. dn: 0 going back, 1 coming down.
   pose(ph, dn = 0, x = null) {
-    this.phase = ph; this.mode = 'swing'; this.hold(); const s = swingPose(ph, dn, this.len || 1.1, this.kind === 'putter', x), { hands, cd, cf } = s, z = V().copy(cf).negate(), hm = d => M4().makeBasis(V().crossVectors(cd, z), V().copy(cd), z).setPosition(V().copy(hands).addScaledVector(cd, d));
-    this.club(V().copy(hands).addScaledVector(cd, -.09), cd, s.face); s.handL = hm(-.030).multiply(M4().makeRotationY(s.rollL)); s.handR = hm(.045).multiply(M4().makeRotationY(s.rollR)); this.apply(s); this.finish();
+    this.phase = ph; this.mode = 'swing'; this.hold(); const len = this.len || 1.1, put = this.kind === 'putter'; let s = swingPose(ph, dn, len, put, x), xf = null;
+    if (this.under) { // on a side slope the whole swing leans with the line from the feet to the ball
+      const X = s.footL.x, m = (this.under(X, s.footL.z) + this.under(X, -s.footL.z)) / 2, a = Math.asin(clamp(m / X, -.24, .24)); xf = M4().makeRotationZ(a); const sink = this.plant({ footL: s.footL.clone(), footR: s.footR.clone(), footQL: s.footQL.clone(), footQR: s.footQR.clone() }, s.hipC, s.ha, xf); s = swingPose(ph, dn, len, put, { ...x, sink, floor: (a, b) => this.floor(V(a, 0, b), xf) }); this.plant(s, s.hipC, s.ha, xf);
+    }
+    const { hands, cd, cf } = s, z = V().copy(cf).negate(), hm = d => M4().makeBasis(V().crossVectors(cd, z), V().copy(cd), z).setPosition(V().copy(hands).addScaledVector(cd, d));
+    this.club(V().copy(hands).addScaledVector(cd, -.09), cd, s.face); s.handL = hm(-.030).multiply(M4().makeRotationY(s.rollL)); s.handR = hm(.045).multiply(M4().makeRotationY(s.rollR)); this.apply(s); this.finish(xf);
   }
   // Free standing pose, feet around the origin, facing +x. All values are offsets from a relaxed stance.
   stand(o = {}) {
     const g = (k, d = 0) => o[k] ?? d, t = g('t'), br = Math.sin(t * 1.7) * .5 + .5, sway = Math.sin(t * .55) * .012 + g('sway'), Q = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'YXZ')), yaw = g('yaw'), hy = g('hy'), hipC = V(g('hx'), .925 + hy - g('dip') - .004 * br, sway), lean = g('lean', .02) + br * .006, side = g('side') - sway * .8, spine = V(Math.sin(lean), Math.cos(lean), Math.sin(side)).normalize(), acr = V(0, 0, 1).applyAxisAngle(UP, yaw + g('twist')).addScaledVector(spine, 0); acr.addScaledVector(spine, -acr.dot(spine)).normalize();
+    const xf = o.at || o.turn ? M4().makeRotationY(o.turn || 0).setPosition(o.at?.[0] || 0, this.under?.(o.at?.[0] || 0, o.at?.[1] || 0) || 0, o.at?.[1] || 0) : null, w = g('wide', .115), ha = V(0, 0, 1).applyAxisAngle(UP, yaw), feet = { footL: V(g('lx', .03), .08 + hy + g('ly'), -w + g('lz')), footR: V(g('rx', -.02), .08 + hy + g('ry'), w + g('rz')), footQL: Q(0, .28 + g('lyaw'), -g('ly') * 2.5), footQR: Q(0, -.28 + g('ryaw'), -g('ry') * 2.5) }; hipC.y -= this.plant(feet, hipC, ha, xf);
     const T = M4().makeBasis(V().crossVectors(spine, acr), spine, acr).setPosition(hipC), at = a => V(...a).applyMatrix4(T), rel = (a, b) => V(...a).transformDirection(T).normalize(), HM = (h, sg) => { const p = at(h.p), y = rel(h.y), z = rel(h.z).multiplyScalar(sg); { z.addScaledVector(y, -z.dot(y)).normalize(); const q = V().crossVectors(z, y); const a = 1.036; y.multiplyScalar(Math.cos(a)).addScaledVector(q, Math.sin(a)); } return basis(y, z, p); }; const L = o.L || {}, R = o.R || {}, dL = { p: [.050, -.050 + br * .003, -.245], y: [.22, -.97, .04], z: [.10, .05, -1], pole: [-1, -.1, -.18], ...L }, dR = { p: [.110, -.030 + br * .003, .250], y: [.30, -.95, .06], z: [.1, .05, 1], pole: [-1, -.1, .2], ...R };
-    const hL = HM(dL, -1), hR = HM(dR, 1), xf = o.at || o.turn ? M4().makeRotationY(o.turn || 0).setPosition(o.at?.[0] || 0, 0, o.at?.[1] || 0) : null; let cd, hp, near = 1;
+    const hL = HM(dL, -1), hR = HM(dR, 1); let cd, hp, near = 1;
     if (!o.noClub) { // hold the club so its head rests on the grass, or stays above it, and turn the hand to match
       const H = o.clubHand === 'L' ? hL : hR, y0 = V(0, 1, 0).transformDirection(H), len = this.len * .93 + .04; hp = V().setFromMatrixPosition(H); cd = y0.clone(); const pl = o.drop >= 0 && this.planted; if (pl) { hp.copy(pl.hp); cd.copy(pl.cd); near = 0; } const flat = V(cd.x, 0, cd.z); if (flat.length() < .02) flat.set(.16, 0, .10); flat.normalize();
       for (let i = 0; i < 3 && !pl; i++) { const tip = V().copy(hp).addScaledVector(cd, len), gy = this.floor(tip, xf) + .008; if (tip.y < gy) { const dy = Math.max(-1, Math.min(1, (gy - hp.y) / len)); cd.copy(flat).multiplyScalar(Math.sqrt(1 - dy * dy)).setY(dy); } near = smooth(.02, .30, V().copy(hp).addScaledVector(cd, len).y - gy); }
@@ -162,7 +174,7 @@ export class Golfer {
         const e = o.drop * o.drop * Math.PI / 2, tip = V().copy(hp).addScaledVector(cd, len), lay = V(.35, 0, sg).normalize(), end = V().copy(tip).addScaledVector(lay, len + .05); lay.y = (this.floor(end, xf) + .020 - tip.y) / len; const dir = V().copy(cd).multiplyScalar(-Math.cos(e)).addScaledVector(lay, Math.sin(e)).normalize(); hp.copy(tip).addScaledVector(dir, len); cd.copy(dir).negate(); near = Math.sin(e);
       }
     }
-    const w = g('wide', .115), hs = o.headA || [0, 0, 0]; this.apply({ hipC, spine, acr, ha: V(0, 0, 1).applyAxisAngle(UP, yaw), handL: hL, handR: hR, poleL: rel(dL.pole), poleR: rel(dR.pole), footL: V(g('lx', .03), .08 + hy + g('ly'), -w + g('lz')), footR: V(g('rx', -.02), .08 + hy + g('ry'), w + g('rz')), footQL: Q(0, .28 + g('lyaw'), -g('ly') * 2.5), footQR: Q(0, -.28 + g('ryaw'), -g('ry') * 2.5), kneeL: V(1, 0, -.25), kneeR: V(1, 0, .25), headQ: Q(hs[1] + sway, yaw + g('twist') * .5 + hs[0], hs[2] + br * .01), shoL: V(0, .004 * br + g('shrug'), 0), shoR: V(0, .004 * br + g('shrug'), 0) });
+    const hs = o.headA || [0, 0, 0]; this.apply({ hipC, spine, acr, ha, ...feet, handL: hL, handR: hR, poleL: rel(dL.pole), poleR: rel(dR.pole), kneeL: V(1, 0, -.25), kneeR: V(1, 0, .25), headQ: Q(hs[1] + sway, yaw + g('twist') * .5 + hs[0], hs[2] + br * .01), shoL: V(0, .004 * br + g('shrug'), 0), shoR: V(0, .004 * br + g('shrug'), 0) });
     const held = d => (d.rest || 0) > .5 ? 'rest' : o.drop >= 0 ? d.h : 'grip'; this.hold(!o.noClub && o.clubHand === 'L' ? held(dL) : o.L?.h || 'open', !o.noClub && o.clubHand !== 'L' ? held(dR) : o.R?.h || 'open');
     this.mode = 'stand'; const show = !o.noClub; this.shaft.visible = this.grip.visible = show; for (const k in this.heads) this.heads[k].visible = show && k === this.kind; if (show) this.club(V().copy(hp).addScaledVector(cd, -.05), cd, new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(V(0, -1, 0), cd), near));
     this.finish(xf);

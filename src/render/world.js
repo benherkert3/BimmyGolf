@@ -87,7 +87,7 @@ export class World {
   cheer(k) { crowd.cheer(k); }
   grid(v) { this.terrain.userData.u.uGrid.value = v; }
   placeBall(b) { const p = this.ball.position, dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz); if (d > 1e-5 && d < 3) this.ball.quaternion.premultiply((this.bq ??= new THREE.Quaternion()).setFromAxisAngle((this.bv ??= V()).set(dz / d, 0, -dx / d), Math.min(1.1, d / .02135))); p.set(b.x, b.y, b.z); }
-  address(b, aim, club) { crowd.clear(b, aim, this.fans, Math.hypot(b.x - this.f.pin.x, b.z - this.f.pin.z)); const g = this.golfer.g; g.visible = true; g.position.set(b.x, this.f.height(b.x, b.z), b.z); g.rotation.y = -aim; if (this.pre) return this.golfer.setClub(club); this.golfer.address(); this.golfer.setClub(club); }
+  address(b, aim, club) { crowd.clear(b, aim, this.fans, Math.hypot(b.x - this.f.pin.x, b.z - this.f.pin.z)); this.put(this.golfer, b.x, b.z, -aim); if (this.pre) return this.golfer.setClub(club); this.golfer.address(); this.golfer.setClub(club); }
   // The golfer waits behind the ball, does something, then steps up. Any swing cuts it short.
   before(act, sound) { const g = this.golfer, a = new Actor(g, 'ready', { smoke: this.smoke, sound, idle: false, at: [-.82, .85], turn: -1.05 }); this.pre = a; g.sw.f = null; g.sw.ph = 0; a.next = 99; const go = () => a.walk(-.78, .05, 0, () => this.stepUp(.5), 1.05); if (act) a.play(act, 1, go); else { a.play('look', 1, go); a.left = .7; a.q = []; } }
   stepUp(sec = .22) { if (!this.pre) return; this.pre = null; this.golfer.address(sec); }
