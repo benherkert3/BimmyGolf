@@ -5,17 +5,17 @@ const FN = /* glsl */`
 uniform sampler2D uNoise; uniform vec3 cTop,cHor,cSun,uSun; uniform float uTime,uCloud;
 vec3 skyBase(vec3 d){ float h=max(d.y,0.); vec3 c=mix(cHor,cTop,1.-exp(-h*4.2)); c=mix(c,cHor*1.06,exp(-h*16.)*.6); float s=max(dot(d,uSun),0.); c+=cSun*(pow(s,5.)*.13+pow(s,40.)*.20+pow(s,400.)*.5)*(1.-uCloud*.55); return c; }
 float cl(vec2 p){ return texture2D(uNoise,p).r*.52+texture2D(uNoise,p*2.13+.37).g*.26+texture2D(uNoise,p*4.7+.11).b*.14+texture2D(uNoise,p*9.7).a*.08; }`;
-export function skyUniforms(l, sun) { const C = h => ({ value: new THREE.Color(h) }); return { uNoise: shared.uNoise, uTime: shared.uTime, cTop: C(l.top), cHor: C(l.hor), cSun: C(l.sun), uSun: { value: sun.clone() }, uCloud: { value: l.cloud } }; }
+export function skyUniforms(l, sun) { const C = h => ({ value: new THREE.Color(h) }); return { uNoise: shared.uNoise, uTime: shared.uTime, cTop: C(l.top), cHor: C(l.hor), cSun: C(l.sun), uSun: { value: sun.clone() }, uCloud: { value: l.cloud }, uStar: { value: l.stars || 0 } }; }
 export function buildSky(u) {
   const m = new THREE.ShaderMaterial({ uniforms: u, side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }',
     // Two cloud layers: sunlit cumulus, shaded by looking toward the sun through the layer, and thin high streaks.
-    fragmentShader: FN + `varying vec3 vD; void main(){ vec3 d=normalize(vD); vec3 c=skyBase(d); c+=cSun*smoothstep(.99962,.99982,dot(d,uSun))*9.*(1.-uCloud*.8);
+    fragmentShader: FN + `uniform float uStar; varying vec3 vD; void main(){ vec3 d=normalize(vD); vec3 c=skyBase(d); if(uStar>.5&&d.y>.02){ vec3 a=d*90., i=floor(a); float h=fract(sin(dot(i,vec3(12.99,78.23,37.72)))*43758.5); c+=step(.985,h)*smoothstep(.38,.0,length(fract(a)-.5))*(.5+.5*fract(h*91.))*smoothstep(.02,.25,d.y)*1.6; } c+=cSun*smoothstep(.99962,.99982,dot(d,uSun))*9.*(1.-uCloud*.8);
       if(d.y>.012){ vec2 hp=d.xz/(d.y+.10); float ci=texture2D(uNoise,hp*vec2(.011,.035)+.6+uTime*.0002).r*.6+texture2D(uNoise,hp*vec2(.05,.13)).g*.4; c=mix(c,cHor*1.12+.06,smoothstep(.52,.86,ci)*.34*smoothstep(.02,.3,d.y));
         vec2 p=hp*.034+uTime*.0005; float n=cl(p), lo=.60-uCloud*.17, hi=lo+.17; float k=smoothstep(lo,hi,n);
         if(k>.002){ vec2 s=normalize(uSun.xz+1e-4)*.011; float dens=0.; for(int i=1;i<4;i++) dens+=max(cl(p+s*float(i))-lo,0.); float lit=exp(-dens*4.6); float core=smoothstep(lo,lo+.32,n);
           vec3 sh=mix(cTop*.42+cHor*.42,cHor*.70,uCloud), li=mix(vec3(1.),cSun,.55)*mix(1.16,.92,uCloud); vec3 cc=mix(sh,li,clamp(lit*1.12-core*.30+.10,0.,1.)); cc+=cSun*pow(max(dot(d,uSun),0.),12.)*(1.-core)*.35;
-          c=mix(c,mix(cc,cHor,exp(-d.y*9.)*.8),k*smoothstep(.012,.14,d.y)*.95); } }
+          cc=mix(cc,cHor*.75+.03,uStar*.8); c=mix(c,mix(cc,cHor,exp(-d.y*9.)*.8),k*smoothstep(.012,.14,d.y)*.95); } }
       gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -24,6 +24,17 @@ export function buildSky(u) {
 }
 // Terrain heights as a texture, so water knows how deep it is and can fade into the shore.
 function depthMap(f) { const w = f.nx + 1, h = f.nz + 1, d = new Uint16Array(w * h); for (let i = 0; i < d.length; i++) d[i] = THREE.DataUtils.toHalfFloat(f.H[i]); const t = new THREE.DataTexture(d, w, h, THREE.RedFormat, THREE.HalfFloatType); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
+// Water for ponds that are only a few steps across, and a plain sea.
+export const SKY = { pool: (u, tint, lit = 0, sea = 0) => new THREE.ShaderMaterial({ transparent: true, fog: true, side: THREE.DoubleSide, uniforms: { ...u, ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uNoise: shared.uNoise, uTime: shared.uTime, uT: { value: tint }, uL: { value: lit }, uSea: { value: sea } },
+  vertexShader: '#include <fog_pars_vertex>\nvarying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vec4 mvPosition=viewMatrix*w; gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}',
+  fragmentShader: FN + `
+    #include <fog_pars_fragment>
+    uniform vec3 uT; uniform float uL,uSea; varying vec3 vW; void main(){ vec3 v=normalize(cameraPosition-vW); vec2 q=vW.xz*mix(1.,.12,uSea); float t=uTime*.03, px=length(fwidth(q)); vec2 a=(texture2D(uNoise,q*.55+vec2(t,t*.6)).gb+texture2D(uNoise,q*.83-vec2(t*.8,-t*.5)).bg-1.)*(1.-smoothstep(.1,.9,px)); vec3 n=normalize(vec3(a.x*.22,1.,a.y*.22));
+    vec3 r=reflect(-v,n); r.y=abs(r.y); float f=.03+.97*pow(1.-max(dot(n,v),0.),5.); float ca=pow(max(0.,1.-abs(a.x+a.y)*3.2),6.); vec3 c=mix(uT*(.45+.55*max(uSun.y,.3))*(.8+.5*length(cHor)*.5)+uT*uL,skyBase(r),min(f,.85)); c+=ca*(.10+uL*.2)*(cSun*.6+uT); c+=cSun*pow(max(dot(r,uSun),0.),260.)*2.5; gl_FragColor=vec4(c,mix(.80,1.,max(f,uSea)));
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    #include <fog_fragment>
+  }` }) };
 export function buildWater(f, u, refl) {
   const g = new THREE.Group(), tH = { value: depthMap(f) }, seen = new Set(); g.userData.tex = tH.value; g.userData.planes = [];
   const mat = ocean => new THREE.ShaderMaterial({ transparent: true, fog: true, side: THREE.DoubleSide, defines: ocean ? { OCEAN: 1 } : {},

@@ -19,5 +19,6 @@ export const LIGHT = {
   morning:  { el: 27, az: 95,  sun: '#ffdcab', si: 4.3, sky: '#a9c8ee', gnd: '#6d7046', hi: 2.1, top: '#2f6fbe', hor: '#dbe4e6', fog: .00048, cloud: .30 },
   midday:   { el: 50, az: 165, sun: '#fff3dc', si: 3.9, sky: '#b0d0f5', gnd: '#6f7850', hi: 2.05, top: '#1f63b8', hor: '#c3daea', fog: .00030, cloud: .36 },
   evening:  { el: 19, az: 255, sun: '#ffbd78', si: 4.7, sky: '#a5b6e2', gnd: '#73664a', hi: 2.15, top: '#3b69b0', hor: '#f0d6b8', fog: .00046, cloud: .38 },
+  night:    { el: 42, az: 205, sun: '#c4cdff', si: 2.3, sky: '#9aa2ea', gnd: '#8d6796', hi: 3, top: '#0a1033', hor: '#3a2c6e', fog: .0011, cloud: 0, stars: 1 },
   overcast: { el: 48, az: 190, sun: '#f1f1ee', si: 1.15, sky: '#cdd6de', gnd: '#767a66', hi: 2.75, top: '#8496a8', hor: '#cfd6d9', fog: .00070, cloud: .95 },
 };

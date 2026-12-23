@@ -35,7 +35,7 @@ export const TOUR = [
 export const HOUSE = [BIMMY, HERK, ...TOUR];
 // Names for a golfer's outfits: the top, numbered if two are alike.
 export const wears = l => l.outfits.map((o, i, a) => { const n = TOPS.find(t => t[0] === o.top)[1], same = a.filter(q => q.top === o.top).length > 1; return [i, o.label || (same ? `${n} ${a.slice(0, i + 1).filter(q => q.top === o.top).length}` : n)]; });
-export const vapes = id => /^(bimmy|herk|hoeger)$/.test(id);
+export const vapes = id => /^(bimmy|herk|hoeger|necco)$/.test(id);
 export const clone = o => JSON.parse(JSON.stringify(o));
 export const blank = () => ({ id: 'g' + Date.now().toString(36), name: '', style: 'balanced', height: 0, build: 0, muscle: 0, skin: SKIN[2], eyes: EYES[0], hair: 'crop', hairc: HAIRC[2], beard: 'none', stud: false, face: Object.fromEntries(FACE.map(f => [f[0], .5])), wearing: 0, outfits: [wear({ hat: 'cap' }), wear({ top: 'suit', topc: '#3b3f45', vest: false, tie: '#a92b2b', legc: '#3b3f45', shoes: 'oxford', shoec: '#17181b', glove: false })] });
 // Fill any gaps, and turn the four colours of an old save into a full golfer.

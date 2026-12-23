@@ -4,6 +4,7 @@ import { shared } from './noise.js';
 import { GROUND } from './palette.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), R = (a = 1, b) => b === undefined ? (Math.random() - .5) * 2 * a : a + Math.random() * (b - a), col = c => new THREE.Color(c);
 const SMOKE = 0, GRAIN = 1, BLADE = 2, DROP = 3;
+const WA = new THREE.Vector3(), WB = new THREE.Vector3();
 export class Fx {
   constructor(scene, q) {
     const n = this.n = q > 1 ? 1500 : 600; this.q = q > 1 ? 1 : .5; this.i = 0; this.live = 0; const g = new THREE.BufferGeometry(), at = (k, s) => { const a = new THREE.BufferAttribute(new Float32Array(n * s), s); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a.array; }; this.P = at('position', 3).fill(-9999); this.C = at('aC', 4); this.S = at('aS', 3); this.D = Array(n).fill(null);
@@ -48,9 +49,9 @@ export class Fx {
     for (let i = 0; i < 20 * this.q; i++) this.add(SMOKE, b.x + R(.15), y + .1, b.z + R(.15), R(.8), R(.6, 2.8) * k, R(.8), w, R(.25, .55), R(.6, 1.2), { a: .26, grow: 1.4, drag: 1.6, g: 2.5 }); this.rings.forEach((r, i) => { r.visible = true; r.position.set(b.x, y + .015, b.z); r.userData.t = -i * .26; r.scale.setScalar(.01); }); this.live = 2;
   }
   leaves(p) { const c = this.g.rough.clone().lerp(col('#4f6e2c'), .5); for (let i = 0; i < 46 * this.q; i++) this.add(BLADE, p.x + R(.5), p.y + R(.5), p.z + R(.5), R(1.3), R(-.4, 1), R(1.3), this.tint(c, .35), R(.07, .15), R(1.3, 2.8), { drag: 2.8, g: 3.4, spin: R(7) }); }
-  // A faint green whiff curling up from someone who could use a shower.
+  // A faint green whiff curling up from someone who could use a shower. It follows the body, not the spot the golfer is placed by: that is the ball.
   whiff(g, dt, t) {
-    g.wa = (g.wa || 0) + dt * 13 * (this.q > .6 ? 1 : .6); while (g.wa > 1) { g.wa--; const k = Math.floor(Math.random() * 3), s = g.fit.scale.x, a = g.g.rotation.y + k * 2.1 + .5, r = .27 * s, w = Math.sin(t * 2.6 + k * 2) * .06, p = g.g.position, c = col('#a9bd3e').multiplyScalar(R(.85, 1.1)); this.add(SMOKE, p.x + Math.cos(a) * (r + w), p.y + (.75 + .35 * k) * s, p.z - Math.sin(a) * (r + w), Math.cos(t * 2.6 + k * 2) * .10, R(.20, .32), Math.sin(t * 2.2 + k) * .10, c, R(.030, .050), R(1.5, 2.3), { a: .30, grow: .055, drag: .25, g: -.05, spin: R(1.2) }); }
+    g.wa = (g.wa || 0) + dt * 22 * (this.q > .6 ? 1 : .7); while (g.wa > 1) { g.wa--; const k = Math.floor(Math.random() * 3), s = g.fit.scale.x, a = g.g.rotation.y + k * 2.1 + .5, r = .27 * s, w = Math.sin(t * 2.6 + k * 2) * .06, p = WA.setFromMatrixPosition(g.b.hip.matrixWorld).lerp(WB.setFromMatrixPosition(g.b.head.matrixWorld), k * .45), c = col(Math.random() < .3 ? '#6f8a1c' : '#c9e03a').multiplyScalar(R(.9, 1.15)); this.add(SMOKE, p.x + Math.cos(a) * (r + w), p.y - .06 * s, p.z - Math.sin(a) * (r + w), Math.cos(t * 2.6 + k * 2) * .10, R(.20, .32), Math.sin(t * 2.2 + k) * .10, c, R(.034, .056), R(1.6, 2.5), { a: .46, grow: .07, drag: .25, g: -.05, spin: R(1.2) }); }
   }
   // Vapour from a mouth: starts tight and fast, then billows.
   smoke(p, d, dt, k = 1) {

@@ -76,7 +76,7 @@ export class Actor {
   stopAct() { this.q = []; this.left = 0; const g = this.g; g.pen.visible = false; g.pull = 0; this.blow = 0; g.winkR = 0; this.target = this.base; this.g.emo = { ...this.mood }; this.onEnd = null; }
   step() {
     const s = this.q.shift(); if (!s) { const e = this.onEnd; this.stopAct(); this.k = 5; e?.(); return; } const [t, pose, emo, k, ev] = s; this.left = t; this.k = k; this.target = merge(this.base, pose); this.g.emo = this.sad ? { ...emo, smile: 0, smirk: 0, frown: 1.1, open: (emo.open || 0) * .5, browL: .5, browR: .5, worry: 1 } : { ...emo }; const g = this.g; g.winkR = ev === 'wink' ? 1 : 0;
-    if (ev === 'pen') { g.pen.visible = true; g.pickPen(Math.random() < .5 ? 0 : 1); } g.pull = ev === 'pull' ? 1 : 0; this.blow = ev === 'blow' ? t : 0; if (ev === 'shove') this.o.onShove?.(); if (ev === 'done') g.pen.visible = false; this.o.sound?.(ev);
+    if (ev === 'pen') { g.pen.visible = true; g.pickPen(g.look?.id === 'necco' || Math.random() < .5 ? 1 : 0); /* Necco only ever has the dab pen */ } g.pull = ev === 'pull' ? 1 : 0; this.blow = ev === 'blow' ? t : 0; if (ev === 'shove') this.o.onShove?.(); if (ev === 'done') g.pen.visible = false; this.o.sound?.(ev);
   }
   // Walk to a spot in the golfer's own space, feet planted on the ground, then turn to face a direction.
   walk(x, z, face = 0, done, pace = 1.15) { const at = this.o.at ??= [0, 0], dx = x - at[0], dz = z - at[1], D = Math.hypot(dx, dz); this.path = { x0: at[0], z0: at[1], dx: dx / (D || 1), dz: dz / (D || 1), D, s: 0, face, done, pace, go: Math.atan2(-dz, dx), w: 0 }; return this; }

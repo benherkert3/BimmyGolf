@@ -75,7 +75,7 @@ function barkMat(color) {
   return m;
 }
 function ribMat() { const m = new THREE.MeshLambertMaterial({ color: '#ffffff' }); m.onBeforeCompile = s => { s.vertexShader = 'varying vec3 vN2; varying float vH;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvN2=normal; vH=position.y;'); s.fragmentShader = 'varying vec3 vN2; varying float vH;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nfloat rib=sin(atan(vN2.z,vN2.x)*13.); diffuseColor.rgb*=.86+.22*rib*step(abs(vN2.y),.8); diffuseColor.rgb*=mix(.62,1.,smoothstep(0.,.18,vH));'); }; return m; }
-function instances(list, cards) { // list: {x,y,z,k,h,r,rot,tint}
+export function instances(list, cards) { // list: {x,y,z,k,h,r,rot,tint}
   const g = new THREE.Group(), by = {}; for (const t of list) (by[t.k] ??= []).push(t);
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), V = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color(), c2 = new THREE.Color();
   for (const [k, l] of Object.entries(by)) {

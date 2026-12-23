@@ -2,6 +2,27 @@
 
 Each finished build that goes to the website and the shared Claude link gets an entry here.
 
+## v0.5 (23 December 2026)
+
+Mini golf. Three courses of nine holes, on your own or with friends.
+
+### New
+- Windmill Gardens: the classic, with a windmill, flower beds, a volcano, a pipe over the hedge and moving gates.
+- Shipwreck Cove: jump the gap, fire the cannon, time the swinging anchor, dodge the kraken and get past the shark.
+- Neon Nights: a course after dark with glowing rails, bumpers, boost pads, black ice, laser gates and a loop the loop.
+- Mini golf is a choice in Play now, pass and play, online games for up to four, and challenges. Play all 9 holes, the last 6 or the last 3. A rematch after mini golf picks another mini golf course.
+- Moving obstacles run on the same clock for everyone, so all players in an online game see the same shot.
+- Records keep mini golf apart from your golf rounds, with best scores and the best of every hole.
+- Necco takes dab pen breaks before some shots.
+
+### Better
+- Necco's smell comes off his body wherever he stands, not off the ball, and is easier to see.
+
+### Fixed
+- If the host pressed Start the instant the last player joined, one phone could begin without everybody in its game.
+- Rejoining an online game could start the round twice, which could freeze the game after a quick hole.
+- The power mark could be wrong for a putt aimed exactly over the middle of the hole.
+
 ## v0.4 (23 December 2026)
 
 A big one for playing with friends, plus full offline play, season-long bets in the career, and a lighter, steadier game on phones.

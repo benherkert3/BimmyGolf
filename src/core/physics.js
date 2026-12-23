@@ -71,7 +71,7 @@ export class Sim {
   cupCheck(b, px, pz) {
     const p = this.f.pin, dx = b.x - px, dz = b.z - pz, l2 = dx * dx + dz * dz; if (!l2) return null;
     const t = clamp(((p.x - px) * dx + (p.z - pz) * dz) / l2), d = Math.hypot(px + dx * t - p.x, pz + dz * t - p.z);
-    if (d > this.cup) { b.lip = false; return null; }
+    if (d >= this.cup) { b.lip = false; return null; }
     const v = Math.hypot(b.vx, b.vz), q = d / this.cup, vmax = 1.75 * Math.sqrt(1 - .75 * q * q);
     if (v < vmax) { b.into = { x: px + dx * t - p.x, z: pz + dz * t - p.z, vx: b.vx, vz: b.vz, vy: 0, y: 0 }; b.state = 'holed'; b.x = p.x; b.z = p.z; b.vx = b.vy = b.vz = 0; return 'holed'; }
     if (!b.lip && v < 4) { // lip out: deflect away from the centre and lose pace
