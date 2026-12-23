@@ -1,17 +1,26 @@
 // Online play. Everyone in a game shares one small object, always whole and current, so a lost message costs nothing.
-// Two ways to connect: the live room of the shared page, or a game server running on a computer nearby.
+// Three ways to connect: the live room of the shared Claude page, a game server running on a computer nearby, or public relays.
 import { toText, fromText } from './core/shots.js';
 import { clean, slim, cleanName } from './core/looks.js';
 import { ORDERS, GAMES } from './core/match.js';
+import { relay } from './relay.js';
 const KEYS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; export const newCode = () => Array.from({ length: 4 }, () => KEYS[Math.floor(Math.random() * KEYS.length)]).join('');
 export const okCode = t => { const c = String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return c.length === 4 ? c : null; };
-export const myId = () => { try { let i = localStorage.getItem('tcg.pid'); if (!i) localStorage.setItem('tcg.pid', i = 'p' + Math.random().toString(36).slice(2, 10)); return i; } catch { return myId.t ??= 'p' + Math.random().toString(36).slice(2, 10); } };
+// A new id for every game: one saved per browser is the same in two open copies, and each then takes the other for itself.
+export const newId = () => 'p' + Array.from(crypto.getRandomValues(new Uint8Array(6)), b => (b % 36).toString(36)).join('') + Date.now().toString(36).slice(-3);
 // ---- transports: { kind, lobby, join(name) } where a room is { set(patch), peers(), on(fn), leave() }
-const wrap = r => ({ set: p => r.presence(p).catch(() => { }), peers: () => r.peers().filter(p => !p.sameTab).map(p => ({ key: p.peer, state: p.presence })), on: (f, bad) => r.onPeers(() => f(), bad), leave: () => r.leave?.() });
+const others = r => r.peers().filter(p => !p.sameTab).map(p => ({ key: p.peer, state: p.presence }));
+// What this player shares is kept here whole, so it can be sent again if a send fails or the room has to be joined again.
+function wrap(r, rejoin) {
+  let mine = {}, f, bad, off, gone = false, tries = 0, tm; const push = async () => { clearTimeout(tm); try { await r.presence(mine); tries = 0; } catch (e) { console.warn('share', e?.code, e?.message); if (!gone && tries++ < 6) tm = setTimeout(push, 700 * tries); } };
+  const listen = () => { off?.(); off = r.onPeers(() => f?.(), e => { if (gone) return; rejoin && ['upstream_error', 'limit_reached'].includes(e?.code) ? again(0) : bad?.(); }); };
+  const again = async n => { if (gone) return; try { const q = await rejoin(); if (gone) return void q.leave?.(); r = q; listen(); push(); } catch { n < 8 ? setTimeout(again, 1000 + n * 700, n + 1) : bad?.(); } };
+  return { set: p => { mine = { ...mine, ...p }; return push(); }, peers: () => others(r), on: (g, b) => { f = g; bad = b; listen(); return () => { f = null; }; }, leave: () => { gone = true; clearTimeout(tm); off?.(); return r.leave?.(); } };
+}
 let link; export const connect = () => link ??= open().then(l => { if (!l) link = null; return l; });
 async function open() {
-  if (self.claude?.use) { const r = await Promise.race([claude.use('room').catch(() => null), new Promise(ok => setTimeout(ok, 9000, null))]); if (!r) return null; const ok = await new Promise(y => { const t = setTimeout(y, 6000, false); r.onConnection(c => { if (c) { clearTimeout(t); y(true); } }, () => { clearTimeout(t); y(false); }); }); return ok ? { kind: 'room', lobby: wrap(r), join: async n => wrap(await r.join(n.toLowerCase())) } : null; }
-  try { const q = await fetch('./lan/ping', { signal: AbortSignal.timeout(2500) }); if (!q.ok || (await q.text()) !== 'bimmygolf') return null; } catch { return null; } return { kind: 'lan', lobby: await lan('lobby'), join: n => lan(n.toLowerCase()) };
+  if (self.claude?.use) { const r = await Promise.race([claude.use('room').catch(() => null), new Promise(ok => setTimeout(ok, 9000, null))]); if (!r) return null; const ok = await new Promise(y => { const t = setTimeout(y, 6000, false); r.onConnection(c => { if (c) { clearTimeout(t); y(true); } }, () => { clearTimeout(t); y(false); }); }); return ok ? { kind: 'room', lobby: wrap(r), join: async n => { const go = () => r.join(n.toLowerCase()); return wrap(await go(), go); } } : null; }
+  try { const q = await fetch('./lan/ping', { signal: AbortSignal.timeout(2500) }); if (!q.ok || (await q.text()) !== 'bimmygolf') return relay(); } catch { return relay(); } return { kind: 'lan', lobby: await lan('lobby'), join: n => lan(n.toLowerCase()) };
 }
 async function lan(room) {
   const key = Math.random().toString(36).slice(2, 12), others = new Map(), fns = new Set(); let mine = {}, busy = false, again = false; const post = async () => { if (busy) { again = true; return; } busy = true; try { await fetch('./lan/state', { method: 'POST', body: JSON.stringify({ room, key, state: mine }) }); } catch { setTimeout(post, 1500); } busy = false; if (again) { again = false; post(); } };
@@ -24,16 +33,17 @@ export function cleanCfg(c, idx) { if (!c || !Object.hasOwn(idx, c.course)) retu
 export function cleanPlay(n) { if (!n || !Array.isArray(n.recs) || !Array.isArray(n.card)) return null; try { return { k: int(n.k, 0, 17, 0), over: !!n.over, card: Array.from(n.card.slice(0, 18), v => int(v, 1, 20, null)), recs: n.recs.slice(0, 20).map(fromText) }; } catch { return null; } }
 const LV = ['relaxed', 'standard', 'tour'];
 export class Game {
-  constructor(link, code, idx) { this.link = link; this.code = code; this.idx = idx; this.id = myId(); this.fns = new Set(); this.known = new Map(); }
-  async enter(me, host) { this.host = !!host; this.room = await this.link.join('g-' + this.code); this.me = me; this.off = this.room.on(() => this.changed(), () => this.lost?.()); this.beat = setInterval(() => this.changed(), 4000); await this.room.set({ v: 1, id: this.id, name: me.name, look: slim(me.look), level: me.level, host: this.host || null, t: Date.now() }); return this; }
+  constructor(link, code, idx, id) { this.link = link; this.code = code; this.idx = idx; this.id = id || newId(); this.fns = new Set(); this.known = new Map(); }
+  async enter(me, host) { this.host = !!host; this.room = await this.link.join('g-' + this.code); this.me = me; this.off = this.room.on(() => this.changed(), () => this.lost?.()); this.beat = setInterval(() => this.changed(), 4000); this.awake = () => { if (!document.hidden) navigator.wakeLock?.request('screen').then(l => { this.left ? l.release() : this.lock = l; }).catch(() => { }); }; this.awake(); document.addEventListener('visibilitychange', this.awake); // a phone that sleeps drops out of the game
+     await this.room.set({ v: 1, id: this.id, name: me.name, look: slim(me.look), level: me.level, host: this.host || null, t: Date.now() }); return this; }
   open(cfg) { this.cfg = cfg; this.room.set({ cfg }); this.link.lobby.set({ open: { code: this.code, name: this.me.name, course: cfg.course, holes: cfg.holes } }); }
   begin(who) { this.cfg = { ...this.cfg, who }; this.link.lobby.set({ open: null }); this.room.set({ cfg: this.cfg, go: Date.now() }); }
   send(s) { this.last = s; this.room.set({ play: { k: s.k, over: s.over, card: s.card, recs: s.recs.map(toText) } }); }
-  changed() { const now = performance.now(), here = new Set(); for (const p of this.room.peers()) { const s = p.state; if (!s || s.v !== 1 || typeof s.id !== 'string' || s.id === this.id) continue; const id = s.id.slice(0, 16); here.add(id); this.known.set(id, { id, name: cleanName(s.name), look: s.look === this.known.get(id)?.raw ? this.known.get(id).look : clean(s.look), raw: s.look, level: LV.includes(s.level) ? s.level : 'standard', host: !!s.host, go: +s.go || 0, cfg: s.host ? cleanCfg(s.cfg, this.idx) : null, play: cleanPlay(s.play), seen: now, here: true }); } for (const [id, p] of this.known) p.here = here.has(id); for (const f of this.fns) f(); }
+  changed() { const now = performance.now(), here = new Set(); this.twin = false; for (const p of this.room.peers()) { const s = p.state; if (!s || s.v !== 1 || typeof s.id !== 'string') continue; if (s.id === this.id) { this.twin = true; continue; } const id = s.id.slice(0, 16); here.add(id); this.known.set(id, { id, name: cleanName(s.name), look: s.look === this.known.get(id)?.raw ? this.known.get(id).look : clean(s.look), raw: s.look, level: LV.includes(s.level) ? s.level : 'standard', host: !!s.host, go: +s.go || 0, cfg: s.host ? cleanCfg(s.cfg, this.idx) : null, play: cleanPlay(s.play), seen: now, here: true }); } for (const [id, p] of this.known) p.here = here.has(id); for (const f of this.fns) f(); }
   on(f) { this.fns.add(f); return () => this.fns.delete(f); }
   get others() { return [...this.known.values()]; }
   get boss() { return this.host ? { id: this.id, cfg: this.cfg } : this.others.find(p => p.host); }
-  leave() { clearInterval(this.beat); this.off?.(); this.fns.clear(); this.link.lobby.set({ open: null }); this.room?.leave(); }
+  leave() { this.left = true; document.removeEventListener('visibilitychange', this.awake); this.lock?.release().catch(() => { }); clearInterval(this.beat); this.off?.(); this.fns.clear(); this.link.lobby.set({ open: null }); this.room?.leave(); }
 }
 export const openGames = (lobby, idx) => lobby.peers().map(p => p.state?.open).filter(o => o && okCode(o.code) && Object.hasOwn(idx, o.course)).map(o => ({ code: okCode(o.code), name: cleanName(o.name), course: o.course, holes: int(o.holes, 1, 18, 3) }));
 // ---- short codes for challenges, kept in the page's shared database when it lets this person save

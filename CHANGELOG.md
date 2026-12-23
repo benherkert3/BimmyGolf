@@ -2,6 +2,19 @@
 
 Each finished build that goes to the shared link gets an entry here.
 
+## v0.3.2 (23 December 2026)
+
+### New
+- Online games on the website, https://benherkert3.github.io/BimmyGolf/, on any phone or computer with no account. The host shares a code or an invite link that opens the join screen with the code filled in. This replaces the Claude page for iPhones on iOS 18, which Claude's artifact pages no longer support.
+
+## v0.3.1 (23 December 2026)
+
+### Fixed
+- Joining an online game by code could say "No game found" even though the host was waiting, because both copies of the game used the same player ID.
+- A player whose connection drops now rejoins by themselves, and shots that fail to send are sent again.
+- The screen stays on during online games where the device allows it, so a sleeping phone does not drop out.
+- When no game is found, the message says whether to check the code or the host's screen.
+
 ## v0.3 (23 December 2026)
 
 Play with friends, 60 courses, a much bigger career, three new golfers and crowds.

@@ -14,7 +14,7 @@ A 3D golf game for desktop and mobile browsers. Play single rounds as Bimmy, Her
 ## On a phone, outside Claude
 
 - Same Wi-Fi or hotspot: run `npm run build`, then `npm run lan`, and open the address it prints on the phone. If the phone cannot connect, allow Node through the Windows firewall for private networks.
-- Anywhere: put the contents of `dist/` on any static web host with https (Netlify, Cloudflare Pages, GitHub Pages). Then use Add to Home Screen in the phone's browser for a full-screen app that also works offline. Live online games do not run there; pass and play and challenges do.
+- Anywhere: put the contents of `dist/` on any static web host with https (Netlify, Cloudflare Pages, GitHub Pages). Then use Add to Home Screen in the phone's browser for a full-screen app that also works offline. Live online games work there too: players' names, golfers and shots pass through two free public message relays (EMQX and HiveMQ), encrypted with a key made from the game code. Those relays are meant for testing and come with no guarantee, so swap in your own in `src/relay.js` if the game gets busy. Pushing to `main` updates https://benherkert3.github.io/BimmyGolf/.
 
 ## Where things are
 
@@ -22,10 +22,10 @@ A 3D golf game for desktop and mobile browsers. Play single rounds as Bimmy, Her
 - `src/render/` terrain, sky, trees, effects; `golfer.js` and `body/` build the golfers, `swing.js` is the swing, `actor.js` the idles and reactions
 - `src/core/looks.js` how Bimmy, Herk and the tour regulars look
 - `src/stage.js` the menu scene; `src/music.js` the background music; `src/records.js` Play Now history
-- `src/friends.js` pass and play, online and challenge screens; `src/party.js` a shared round; `src/net.js` connections; `src/render/crowd.js` spectators
+- `src/friends.js` pass and play, online and challenge screens; `src/party.js` a shared round; `src/net.js` connections, `src/relay.js` online games without Claude; `src/render/crowd.js` spectators
 - `src/play.js` a hole being played; `src/main.js` menus and career screens
 - `tools/logo.mjs` draws the logo; the rest of `tools/` rebuilds `public/courses/` from map data: `fetch.mjs`, `fetch-dem.mjs`, then `build.mjs` and `repair-heights.mjs`
-- `test/` `core.mjs` club distances, `holes.mjs` every hole, `career.mjs` and `balance.mjs` difficulty, `lip.mjs` lip-outs, `swing.mjs` clipping, wrist bend and jumps in the swing, `idle.mjs` clubs against the ground, `tees.mjs` blocked tees, `spikes.mjs` survey errors, `size.mjs` online message size
+- `test/` `core.mjs` club distances, `holes.mjs` every hole, `career.mjs` and `balance.mjs` difficulty, `lip.mjs` lip-outs, `swing.mjs` clipping, wrist bend and jumps in the swing, `idle.mjs` clubs against the ground, `tees.mjs` blocked tees, `spikes.mjs` survey errors, `size.mjs` online message size, `net.mjs` joining and dropped connections, `relay.mjs` the public relays (needs the internet)
 - `view.html` (dev server only) looks at any hole, e.g. `view.html?c=pebble&h=7&cam=tee`; `lab.html` looks at golfers up close
 
 ## Credits and names

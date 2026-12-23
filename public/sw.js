@@ -1,5 +1,5 @@
 // Offline support: the page comes from the network when possible; everything else is cached after first use.
-const V = 'bimmygolf-0.3', CORE = ['./', './courses/index.json', './manifest.webmanifest', './icon-192.png'];
+const V = 'bimmygolf-0.3.2', CORE = ['./', './courses/index.json', './manifest.webmanifest', './icon-192.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil((async () => {
   // Include the built script and style files, whose names change with every build, so one visit is enough to play offline.
   const page = await (await fetch('./')).text(), built = [...page.matchAll(/"(\.\/assets\/[^"]+)"/g)].map(m => m[1]);
