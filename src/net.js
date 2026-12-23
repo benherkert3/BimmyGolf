@@ -1,0 +1,43 @@
+// Online play. Everyone in a game shares one small object, always whole and current, so a lost message costs nothing.
+// Two ways to connect: the live room of the shared page, or a game server running on a computer nearby.
+import { toText, fromText } from './core/shots.js';
+import { clean, slim, cleanName } from './core/looks.js';
+import { ORDERS, GAMES } from './core/match.js';
+const KEYS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; export const newCode = () => Array.from({ length: 4 }, () => KEYS[Math.floor(Math.random() * KEYS.length)]).join('');
+export const okCode = t => { const c = String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return c.length === 4 ? c : null; };
+export const myId = () => { try { let i = localStorage.getItem('tcg.pid'); if (!i) localStorage.setItem('tcg.pid', i = 'p' + Math.random().toString(36).slice(2, 10)); return i; } catch { return myId.t ??= 'p' + Math.random().toString(36).slice(2, 10); } };
+// ---- transports: { kind, lobby, join(name) } where a room is { set(patch), peers(), on(fn), leave() }
+const wrap = r => ({ set: p => r.presence(p).catch(() => { }), peers: () => r.peers().filter(p => !p.sameTab).map(p => ({ key: p.peer, state: p.presence })), on: (f, bad) => r.onPeers(() => f(), bad), leave: () => r.leave?.() });
+let link; export const connect = () => link ??= open().then(l => { if (!l) link = null; return l; });
+async function open() {
+  if (self.claude?.use) { const r = await Promise.race([claude.use('room').catch(() => null), new Promise(ok => setTimeout(ok, 9000, null))]); if (!r) return null; const ok = await new Promise(y => { const t = setTimeout(y, 6000, false); r.onConnection(c => { if (c) { clearTimeout(t); y(true); } }, () => { clearTimeout(t); y(false); }); }); return ok ? { kind: 'room', lobby: wrap(r), join: async n => wrap(await r.join(n.toLowerCase())) } : null; }
+  try { const q = await fetch('./lan/ping', { signal: AbortSignal.timeout(2500) }); if (!q.ok || (await q.text()) !== 'bimmygolf') return null; } catch { return null; } return { kind: 'lan', lobby: await lan('lobby'), join: n => lan(n.toLowerCase()) };
+}
+async function lan(room) {
+  const key = Math.random().toString(36).slice(2, 12), others = new Map(), fns = new Set(); let mine = {}, busy = false, again = false; const post = async () => { if (busy) { again = true; return; } busy = true; try { await fetch('./lan/state', { method: 'POST', body: JSON.stringify({ room, key, state: mine }) }); } catch { setTimeout(post, 1500); } busy = false; if (again) { again = false; post(); } };
+  const es = new EventSource(`./lan/events?room=${room}&key=${key}`); es.onmessage = e => { const m = JSON.parse(e.data); if (m.all) { others.clear(); for (const [k, s] of m.all) if (k !== key) others.set(k, s); post(); } else if (m.key !== key) m.state ? others.set(m.key, m.state) : others.delete(m.key); for (const f of fns) f(); };
+  await new Promise(ok => { es.onopen = ok; setTimeout(ok, 3000); }); return { set: async p => { mine = { ...mine, ...p }; for (const k in mine) if (mine[k] === null) delete mine[k]; await post(); }, peers: () => [...others].map(([k, state]) => ({ key: k, state })), on: f => { fns.add(f); f(); return () => fns.delete(f); }, leave: () => { es.close(); fns.clear(); } };
+}
+// ---- what other people send is checked before it is used
+const int = (v, a, b, d) => Number.isInteger(v) && v >= a && v <= b ? v : d, pick = (v, l, d) => l.includes(v) ? v : d;
+export function cleanCfg(c, idx) { if (!c || !Object.hasOwn(idx, c.course)) return null; return { course: c.course, holes: int(c.holes, 1, 18, 3), tod: pick(c.tod, ['morning', 'midday', 'evening', 'overcast'], 'midday'), order: pick(c.order, [...ORDERS.map(o => o[0]), 'together'], 'shot'), game: pick(c.game, GAMES.map(g => g[0]), 'stroke'), wind: { mph: Math.min(40, Math.max(0, +c.wind?.mph || 0)), angle: +c.wind?.angle || 0 }, seed: String(c.seed || 'x').slice(0, 24), who: Array.isArray(c.who) ? c.who.slice(0, 4).map(String) : null }; }
+export function cleanPlay(n) { if (!n || !Array.isArray(n.recs) || !Array.isArray(n.card)) return null; try { return { k: int(n.k, 0, 17, 0), over: !!n.over, card: Array.from(n.card.slice(0, 18), v => int(v, 1, 20, null)), recs: n.recs.slice(0, 20).map(fromText) }; } catch { return null; } }
+const LV = ['relaxed', 'standard', 'tour'];
+export class Game {
+  constructor(link, code, idx) { this.link = link; this.code = code; this.idx = idx; this.id = myId(); this.fns = new Set(); this.known = new Map(); }
+  async enter(me, host) { this.host = !!host; this.room = await this.link.join('g-' + this.code); this.me = me; this.off = this.room.on(() => this.changed(), () => this.lost?.()); this.beat = setInterval(() => this.changed(), 4000); await this.room.set({ v: 1, id: this.id, name: me.name, look: slim(me.look), level: me.level, host: this.host || null, t: Date.now() }); return this; }
+  open(cfg) { this.cfg = cfg; this.room.set({ cfg }); this.link.lobby.set({ open: { code: this.code, name: this.me.name, course: cfg.course, holes: cfg.holes } }); }
+  begin(who) { this.cfg = { ...this.cfg, who }; this.link.lobby.set({ open: null }); this.room.set({ cfg: this.cfg, go: Date.now() }); }
+  send(s) { this.last = s; this.room.set({ play: { k: s.k, over: s.over, card: s.card, recs: s.recs.map(toText) } }); }
+  changed() { const now = performance.now(), here = new Set(); for (const p of this.room.peers()) { const s = p.state; if (!s || s.v !== 1 || typeof s.id !== 'string' || s.id === this.id) continue; const id = s.id.slice(0, 16); here.add(id); this.known.set(id, { id, name: cleanName(s.name), look: s.look === this.known.get(id)?.raw ? this.known.get(id).look : clean(s.look), raw: s.look, level: LV.includes(s.level) ? s.level : 'standard', host: !!s.host, go: +s.go || 0, cfg: s.host ? cleanCfg(s.cfg, this.idx) : null, play: cleanPlay(s.play), seen: now, here: true }); } for (const [id, p] of this.known) p.here = here.has(id); for (const f of this.fns) f(); }
+  on(f) { this.fns.add(f); return () => this.fns.delete(f); }
+  get others() { return [...this.known.values()]; }
+  get boss() { return this.host ? { id: this.id, cfg: this.cfg } : this.others.find(p => p.host); }
+  leave() { clearInterval(this.beat); this.off?.(); this.fns.clear(); this.link.lobby.set({ open: null }); this.room?.leave(); }
+}
+export const openGames = (lobby, idx) => lobby.peers().map(p => p.state?.open).filter(o => o && okCode(o.code) && Object.hasOwn(idx, o.course)).map(o => ({ code: okCode(o.code), name: cleanName(o.name), course: o.course, holes: int(o.holes, 1, 18, 3) }));
+// ---- short codes for challenges, kept in the page's shared database when it lets this person save
+const db = async () => self.claude?.use ? Promise.race([claude.use('db').catch(() => null), new Promise(ok => setTimeout(ok, 6000, null))]) : null;
+export async function postChallenge(text, head) { try { const d = await db(); if (!d) return null; const code = newCode(); await d.doc('challenges/' + code).set({ text, name: head.name, course: head.course, holes: head.holes, par: head.par, at: Date.now() }); return code; } catch { return null; } }
+export async function getChallenge(code) { const d = await db(); if (!d) return null; const s = await d.doc('challenges/' + code).get(); return s.exists ? s.data().text : null; }
+export async function listChallenges(idx) { try { const d = await db(); if (!d) return []; const s = await d.collection('challenges').orderBy('at', 'desc').limit(12).get(); return s.docs.map(q => ({ code: okCode(q.id), ...q.data() })).filter(c => c.code && Object.hasOwn(idx, c.course)).map(c => ({ code: c.code, name: cleanName(c.name), course: c.course, holes: int(c.holes, 1, 18, 3), par: int(c.par, -60, 120, 0) })); } catch { return []; } }

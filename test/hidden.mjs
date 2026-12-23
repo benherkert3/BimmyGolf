@@ -1,0 +1,5 @@
+// Lists par 3s where the flag cannot be seen from the tee. node test/hidden.mjs [course...]
+import fs from 'node:fs'; import { load } from './core.mjs'; import { Field } from '../src/core/field.js';
+const only = process.argv.slice(2), idx = JSON.parse(fs.readFileSync('public/courses/index.json')); let n = 0;
+for (const id of only.length ? only : Object.keys(idx)) { const c = await load(id); for (const h of c.holes.filter(h => h.par === 3)) { const f = new Field(c, h), T = f.teePos, P = f.pin, D = Math.hypot(P.x - T.x, P.z - T.z), y0 = f.height(T.x, T.z) + 1.7; let worst = 0, at = 0; for (let d = 8; d < D - 3; d += 2) { const t = d / D, g = f.height(T.x + (P.x - T.x) * t, T.z + (P.z - T.z) * t), line = y0 + (P.y + .2 - y0) * t; if (g - line > worst) { worst = g - line; at = d; } } if (worst > 2) { n++; console.log(id, h.n, `${h.yards} yd, green hidden by ${worst.toFixed(1)} m of ground ${at | 0} m out of ${D | 0}`); } } }
+console.log(n, 'par 3s with the whole flag hidden'); process.exit(0);

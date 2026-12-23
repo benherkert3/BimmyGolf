@@ -1,0 +1,10 @@
+// The nearby game server: passes each player's current state to the others in the same room. Nothing is stored.
+const rooms = new Map(), NAME = /^[a-z0-9-]{1,24}$/;
+export function lan(req, res) { // returns true if it answered
+  const u = new URL(req.url, 'http://x'); const i = u.pathname.indexOf('/lan/'); if (i < 0) return false; const what = u.pathname.slice(i + 5), end = (c, t = '') => { res.writeHead(c, { 'content-type': 'text/plain', 'cache-control': 'no-store' }); res.end(t); return true; };
+  if (what === 'ping') return end(200, 'bimmygolf');
+  if (what === 'events') { const room = u.searchParams.get('room'), key = u.searchParams.get('key'); if (!NAME.test(room) || !NAME.test(key) || !rooms.has(room) && rooms.size > 200) return end(400); const r = rooms.get(room) || rooms.set(room, new Map()).get(room); if (r.size > 24) return end(429); res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' }); const me = { res, state: r.get(key)?.state || null }; r.set(key, me); res.write(`data: ${JSON.stringify({ all: [...r].filter(([, p]) => p.state).map(([k, p]) => [k, p.state]) })}\n\n`); const beat = setInterval(() => res.write(':\n\n'), 15000);
+    req.on('close', () => { clearInterval(beat); if (r.get(key) !== me) return; r.delete(key); for (const p of r.values()) p.res.write(`data: ${JSON.stringify({ key, state: null })}\n\n`); if (!r.size) rooms.delete(room); }); return true; }
+  if (what === 'state' && req.method === 'POST') { let b = '', n = 0; req.on('data', d => { n += d.length; if (n > 12000) { req.destroy(); return; } b += d; }); req.on('end', () => { try { const { room, key, state } = JSON.parse(b), me = rooms.get(room)?.get(key); if (!me || !state || typeof state !== 'object') return end(409); me.state = state; const m = `data: ${JSON.stringify({ key, state })}\n\n`; for (const [k, p] of rooms.get(room)) if (k !== key) p.res.write(m); end(204); } catch { end(400); } }); return true; }
+  return end(404);
+}

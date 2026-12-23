@@ -1,0 +1,5 @@
+// Prints the ground along a hole's line: node test/probe.mjs course hole
+import { load } from './core.mjs'; import { Field } from '../src/core/field.js';
+const [id, n] = process.argv.slice(2), c = await load(id), h = c.holes[n - 1], f = new Field(c, h), L = f.line; let out = [], d = 0; const YD = 1.0936;
+for (let i = 1; i < L.length; i++) { const l = Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1]); for (let s = 0; s < l; s += 12) { const x = L[i - 1][0] + (L[i][0] - L[i - 1][0]) * s / l, z = L[i - 1][1] + (L[i][1] - L[i - 1][1]) * s / l; out.push(`${Math.round((d + s) * YD)}:${f.surface(x, z)}:${f.height(x, z).toFixed(0)}`); } d += l; }
+console.log(id, n, 'par', h.par, 'yds', h.yards, 'corners', L.length, '\n' + out.join(' ')); const [gx, gz] = f.slope(f.pin.x, f.pin.z, .4); console.log('pin slope %', (Math.hypot(gx, gz) * 100).toFixed(1), [...Array(8)].map((_, k) => { const a = k * .785, s = f.slope(f.pin.x + Math.cos(a) * 1.5, f.pin.z + Math.sin(a) * 1.5, .4); return (Math.hypot(...s) * 100).toFixed(1); }).join(' '));

@@ -1,0 +1,6 @@
+// List the hole lines found at each fetched site, grouped by course name, to help write course-info entries.
+import fs from 'node:fs'; import { SITES } from './courses.mjs';
+for (const id of process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(SITES)) { const f = `tools/cache/${id}.osm.json`; if (!fs.existsSync(f)) continue; const els = JSON.parse(fs.readFileSync(f)).elements, H = els.filter(e => e.type === 'way' && e.tags?.golf === 'hole'), g = new Map(), c = k => els.filter(e => e.tags?.golf === k).length;
+  for (const h of H) { const k = h.tags['golf:course:name'] || h.tags['course:name'] || h.tags['golf:course'] || h.tags.course || '-'; (g.get(k) || g.set(k, []).get(k)).push(h); }
+  console.log(`\n${id}: ${H.length} hole lines, greens ${c('green')} fairways ${c('fairway')} bunkers ${c('bunker')}; courses: ${[...new Set(els.filter(e => e.tags?.leisure === 'golf_course').map(e => e.tags.name))].join(' / ')}`);
+  for (const [k, l] of g) { const L = l.sort((a, b) => a.id - b.id), n = L.map(h => h.tags.ref || '?'); console.log(`  [${k}] ${L.length} par ${L.reduce((s, h) => s + (+h.tags.par || 0), 0)} refs ${n.join(',')} | names ${[...new Set(L.map(h => h.tags.name || ''))].slice(0, 4).join('; ')} | ids ${L[0].id}..${L.at(-1).id}`); } }

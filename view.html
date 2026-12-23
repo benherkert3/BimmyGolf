@@ -1,0 +1,12 @@
+<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><style>body{margin:0;overflow:hidden;background:#111}canvas{width:100vw;height:100vh;display:block}</style><canvas id=c></canvas>
+<script type=module>
+// Developer viewer: view.html?c=pebble&h=7&cam=tee|green|top|air&t=morning&ph=0.8
+import { World } from './src/render/world.js'; import { Field, inflateGrid } from './src/core/field.js'; import { clubById } from './src/core/clubs.js'; import * as THREE from 'three';
+const q = new URLSearchParams(location.search), id = q.get('c') || 'rancho', w = window.w = new World(c); import { HERK, BIMMY, TOUR } from './src/core/looks.js'; Object.assign(window, { HERK, BIMMY, TOUR }); w.golfer.setLook(q.get('who') === 'bimmy' ? BIMMY : HERK);
+const co = await (await fetch(`courses/${id}.json`)).json(); co.H = await inflateGrid(co.heights, co.grid);
+window.show = (h, cam = 'tee', t = 'midday', ph = 0, club = 'D') => { const t0 = performance.now(), f = window.f = new Field(co, co.holes[h - 1]); w.load(f, t, { x: 3, z: 1 }); const T = f.teePos, P = f.pin, V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const aim = Math.atan2(f.line[1][0] - T.x, -(f.line[1][1] - T.z)); let b = { x: T.x, z: T.z }; if (cam === 'green') { const d = Math.hypot(P.x - T.x, P.z - T.z); b = { x: P.x + 4, z: P.z + 9 }; } b.y = f.height(b.x, b.z) + .0213; w.placeBall(b); const a = cam === 'green' ? Math.atan2(P.x - b.x, -(P.z - b.z)) : aim; w.address(b, a, clubById(cam === 'green' ? 'P' : club)); w.plantGrass(b);
+  if (cam === 'top') w.want(V(P.x / 2, 420, P.z / 2 + 60), V(P.x / 2, 0, P.z / 2)); else if (cam === 'air') w.want(V(P.x + 25, P.y + 26, P.z + 75), V(P.x, P.y, P.z)); else if (cam === 'body') w.want(V(b.x + 2.6, b.y + 1.3, b.z + 1.8), V(b.x - .5, b.y + .85, b.z)); else w.want(...w.behind(b, a, cam === 'green' ? 3.4 : 4.6, 1.75, cam === 'green' ? 9 : 40)); if (cam === 'green') w.grid(+(q.get('g') ?? 1)); w.snap(); return (performance.now() - t0 | 0) + 'ms'; };
+console.log(show(+(q.get('h') || 1), q.get('cam') || 'tee', q.get('t') || 'midday', +(q.get('ph') || 0), q.get('k') || 'D'));
+let last = performance.now(); w.r.setAnimationLoop(t => { w.update(Math.min(.05, (t - last) / 1000), t / 1000); last = t; });
+</script>

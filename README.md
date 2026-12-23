@@ -1,0 +1,34 @@
+# BimmyGolf
+
+A 3D golf game for desktop and mobile browsers. Play single rounds as Bimmy, Herk, seven more ready-made golfers or one you create, with every round and best score recorded; play with friends on one device, online or by sending challenges; or run a career from city amateur to major champion. 60 real courses.
+
+## Run it
+
+    npm install
+    npm run dev        # play at http://localhost:5173, or on a phone at the "Network" address it prints
+    npm run build      # makes dist/, a static site that works on any web host
+    npm run preview    # serves dist/ at http://localhost:4173
+    npm run lan        # serves dist/ to phones on the same Wi-Fi or hotspot, with live online games
+    npm test           # rules, swings, idles, lip-outs and career checks
+
+## On a phone, outside Claude
+
+- Same Wi-Fi or hotspot: run `npm run build`, then `npm run lan`, and open the address it prints on the phone. If the phone cannot connect, allow Node through the Windows firewall for private networks.
+- Anywhere: put the contents of `dist/` on any static web host with https (Netlify, Cloudflare Pages, GitHub Pages). Then use Add to Home Screen in the phone's browser for a full-screen app that also works offline. Live online games do not run there; pass and play and challenges do.
+
+## Where things are
+
+- `src/core/` rules with no graphics: ball flight, terrain, clubs, career
+- `src/render/` terrain, sky, trees, effects; `golfer.js` and `body/` build the golfers, `swing.js` is the swing, `actor.js` the idles and reactions
+- `src/core/looks.js` how Bimmy, Herk and the tour regulars look
+- `src/stage.js` the menu scene; `src/music.js` the background music; `src/records.js` Play Now history
+- `src/friends.js` pass and play, online and challenge screens; `src/party.js` a shared round; `src/net.js` connections; `src/render/crowd.js` spectators
+- `src/play.js` a hole being played; `src/main.js` menus and career screens
+- `tools/logo.mjs` draws the logo; the rest of `tools/` rebuilds `public/courses/` from map data: `fetch.mjs`, `fetch-dem.mjs`, then `build.mjs` and `repair-heights.mjs`
+- `test/` `core.mjs` club distances, `holes.mjs` every hole, `career.mjs` and `balance.mjs` difficulty, `lip.mjs` lip-outs, `swing.mjs` clipping, wrist bend and jumps in the swing, `idle.mjs` clubs against the ground, `tees.mjs` blocked tees, `spikes.mjs` survey errors, `size.mjs` online message size
+- `view.html` (dev server only) looks at any hole, e.g. `view.html?c=pebble&h=7&cam=tee`; `lab.html` looks at golfers up close
+
+## Credits and names
+
+Course maps (c) OpenStreetMap contributors, under the ODbL. Elevation from Terrain Tiles (USGS, UK Environment Agency and others). Keep both credits on the home screen.
+Course names belong to their owners. The game is unofficial; get permission or rename courses before selling it.
