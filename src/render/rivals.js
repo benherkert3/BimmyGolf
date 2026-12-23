@@ -23,7 +23,7 @@ export class Rivals {
   }
   trail(r, b) { const a = r.t.geometry.attributes.position; if (r.n >= N) { a.array.copyWithin(0, 3); r.n--; } a.setXYZ(r.n++, b.x, b.y, b.z); a.needsUpdate = true; r.t.geometry.setDrawRange(0, r.n); }
   draw(quiet) { // sizes and name tags, every frame
-    const W = this.w, c = W.cam, k = Math.tan(c.fov * Math.PI / 360); for (const r of this.l.values()) { if (!r.at) continue; if (r.m.visible) { r.m.position.set(r.at.x, r.at.y, r.at.z); r.m.scale.setScalar(Math.max(1, 3 / (.02135 / (c.position.distanceTo(r.m.position) * k) * innerHeight / 2))); const q = W.project({ x: r.at.x, y: r.at.y + .05, z: r.at.z }), on = !quiet && q.ok && q.x > 0 && q.x < innerWidth && q.y > 60 && q.y < innerHeight - 90; r.e.hidden = !on; if (on) r.e.style.transform = `translate(${q.x}px,${q.y}px)`; } }
+    const W = this.w, c = W.cam, k = Math.tan(c.fov * Math.PI / 360); for (const [id, r] of this.l) { if (!r.at) continue; if (r.m.visible) { r.m.position.set(r.at.x, r.at.y, r.at.z); r.m.scale.setScalar(Math.max(1, 3 / (.02135 / (c.position.distanceTo(r.m.position) * k) * innerHeight / 2))); const q = W.project({ x: r.at.x, y: r.at.y + .05, z: r.at.z }), on = !quiet && q.ok && q.x > 0 && q.x < innerWidth && q.y > 60 && q.y < innerHeight - 90; r.e.hidden = !on; if (on) r.e.style.transform = `translate(${q.x}px,${q.y + (id === 'mark' ? 52 : 0)}px)`; /* the ball to beat hangs its label below, clear of the flag's */ } }
   }
   clear() { for (const r of this.l.values()) { this.w.scene.remove(r.m, r.t); r.m.geometry.dispose(); r.m.material.dispose(); r.t.geometry.dispose(); r.t.material.dispose(); r.e.remove(); } this.l.clear(); }
 }

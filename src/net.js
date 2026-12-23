@@ -4,6 +4,7 @@ import { toText, fromText } from './core/shots.js';
 import { clean, slim, cleanName } from './core/looks.js';
 import { ORDERS, GAMES } from './core/match.js';
 import { cleanCup, over } from './core/cup.js';
+import { isContest, fits, BALLS } from './core/contest.js';
 import { relay } from './relay.js';
 const KEYS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; export const newCode = () => Array.from({ length: 4 }, () => KEYS[Math.floor(Math.random() * KEYS.length)]).join('');
 export const okCode = t => { const c = String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return c.length === 4 ? c : null; };
@@ -30,8 +31,8 @@ async function lan(room) {
 }
 // ---- what other people send is checked before it is used
 const int = (v, a, b, d) => Number.isInteger(v) && v >= a && v <= b ? v : d, pick = (v, l, d) => l.includes(v) ? v : d;
-export function cleanCfg(c, idx) { if (!c || !Object.hasOwn(idx, c.course)) return null; let cup = cleanCup(c.cup, idx, cleanName); if (cup && over(cup)) cup = null; return { ...(cup ? { cup } : {}), course: c.course, holes: Math.min(int(c.holes, 1, 18, 3), idx[c.course].holes?.length || 18), tod: pick(c.tod, ['morning', 'midday', 'evening', 'overcast'], 'midday'), order: pick(c.order, [...ORDERS.map(o => o[0]), 'together'], 'shot'), game: cup ? 'stroke' : pick(c.game, GAMES.map(g => g[0]), 'stroke'), wind: { mph: Math.min(40, Math.max(0, +c.wind?.mph || 0)), angle: +c.wind?.angle || 0 }, seed: String(c.seed || 'x').slice(0, 24), who: Array.isArray(c.who) ? c.who.slice(0, 4).map(String) : null }; }
-export function cleanPlay(n) { if (!n || !Array.isArray(n.recs) || !Array.isArray(n.card)) return null; try { return { r: +n.r || 0, k: int(n.k, 0, 17, 0), over: !!n.over, card: Array.from(n.card.slice(0, 18), v => int(v, 1, 20, null)), recs: n.recs.slice(0, 20).map(fromText) }; } catch { return null; } }
+export function cleanCfg(c, idx) { if (!c || !Object.hasOwn(idx, c.course)) return null; let cup = cleanCup(c.cup, idx, cleanName); if (cup && over(cup)) cup = null; const con = !cup && isContest(c.game) && fits(c.game, idx[c.course], c.hole); return { ...(cup ? { cup } : {}), ...(con ? { hole: c.hole } : {}), course: c.course, holes: con ? BALLS : Math.min(int(c.holes, 1, 18, 3), idx[c.course].holes?.length || 18), tod: pick(c.tod, ['morning', 'midday', 'evening', 'overcast'], 'midday'), order: pick(c.order, [...ORDERS.map(o => o[0]), 'together'], 'shot'), game: cup ? 'stroke' : con ? c.game : pick(c.game, GAMES.map(g => g[0]), 'stroke'), wind: { mph: Math.min(40, Math.max(0, +c.wind?.mph || 0)), angle: +c.wind?.angle || 0 }, seed: String(c.seed || 'x').slice(0, 24), who: Array.isArray(c.who) ? c.who.slice(0, 4).map(String) : null }; }
+export function cleanPlay(n) { if (!n || !Array.isArray(n.recs) || !Array.isArray(n.card)) return null; try { return { r: +n.r || 0, k: int(n.k, 0, 17, 0), over: !!n.over, card: Array.from(n.card.slice(0, 18), v => int(v, 1, 9999, null)), recs: n.recs.slice(0, 20).map(fromText) }; } catch { return null; } }
 const LV = ['relaxed', 'standard', 'tour'], cleanSay = y => y && Number.isFinite(y.n) ? { n: y.n, e: int(y.e, 0, 40, -1), t: int(y.t, 0, 40, -1) } : null;
 export class Game {
   constructor(link, code, idx, id) { this.link = link; this.code = code; this.idx = idx; this.id = id || newId(); this.fns = new Set(); this.known = new Map(); this.go = 0; this.round = 0; }

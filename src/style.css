@@ -83,6 +83,7 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,t
 @media(max-aspect-ratio:3/4){#hud.pre #mini{opacity:0}}
 #hud:not([hidden])~.nametag{display:none}
 @media(max-width:520px){.wrap>.status:first-child{grid-template-columns:repeat(3,auto);gap:12px 18px}.wrap>.status:first-child b{font-size:22px}}
+.balls th:nth-child(n+2),.balls td:nth-child(n+2){white-space:nowrap;text-align:right;padding-left:10px;font-size:.88em}.balls td:first-child,.balls th:first-child{width:99%}
 .duels td:first-child,.duels th:first-child{width:99%;color:var(--ink)}.duels td:nth-child(n+2),.duels th:nth-child(n+2){width:auto;text-align:right;padding-left:18px}
 @media(max-width:520px){.who{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.who button{width:auto}.who .pic{width:100%;height:auto;aspect-ratio:1}}
 #ui:not(:has(.home))~.nametag{display:none}

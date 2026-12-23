@@ -1,6 +1,7 @@
 // Rules for rounds with more than one player: whose turn it is, and who is winning.
 export const ORDERS = [['shot', 'Shot by shot', 'Furthest from the hole plays next'], ['hole', 'Hole by hole', 'Finish the hole, then swap']];
 export const GAMES = [['stroke', 'Stroke play', 'Lowest total wins'], ['match', 'Match play', 'Win the most holes. Two players'], ['skins', 'Skins', 'Win a hole outright to take the skin. Ties carry over']];
+import { isContest, rank, news } from './contest.js';
 const add = l => l.reduce((a, b) => a + b, 0);
 // cards: one list of strokes per player. The best score on the last hole that was not tied goes first.
 export function honours(cards, k) { return cards.map((_, i) => i).sort((a, b) => { for (let h = k - 1; h >= 0; h--) { const d = (cards[a][h] ?? 99) - (cards[b][h] ?? 99); if (d) return d; } return a - b; }); }
@@ -16,13 +17,13 @@ export function skins(cards, n) { const won = cards.map(() => 0); let pot = 1, l
   // Skins still open after the last hole go to the lowest total, if one player has it alone.
   if (last?.k === n - 1 && last.w < 0) { const t = cards.map(add), m = Math.min(...t); pot = last.pot = pot - 1; last.end = true; if (t.filter(v => v === m).length === 1) { last.w = t.indexOf(m); won[last.w] += pot; } } return { won, pot, last }; }
 export function table(game, players, cards, pars) { // rows for the scoreboard, best first
-  const n = pars.length, rows = players.map((p, i) => { const c = cards[i].filter(v => v != null), par = add(pars.filter((_, k) => cards[i][k] != null)); return { i, name: p.name, thru: c.length, total: add(c), par: add(c) - par }; });
+  if (isContest(game)) return rank(players, cards); const n = pars.length, rows = players.map((p, i) => { const c = cards[i].filter(v => v != null), par = add(pars.filter((_, k) => cards[i][k] != null)); return { i, name: p.name, thru: c.length, total: add(c), par: add(c) - par }; });
   if (game === 'skins') { const s = skins(cards, n); rows.forEach(r => r.pts = s.won[r.i]); rows.sort((a, b) => b.pts - a.pts || a.par - b.par); } else if (game === 'match' && players.length === 2) { const m = matchPlay(cards, n); rows.forEach(r => r.pts = r.i ? -m.up : m.up); rows.sort((a, b) => b.pts - a.pts); } else rows.sort((a, b) => a.par - b.par);
   let pos = 1; rows.forEach((r, k) => { const same = k && (game === 'stroke' ? rows[k - 1].par === r.par : rows[k - 1].pts === r.pts); if (!same) pos = k + 1; r.pos = pos; }); return rows;
 }
 const all = l => l.length > 2 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l.join(' and '), s = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 export function headline(game, players, cards, pars, final) { // the state of play in one sentence
-  const n = pars.length, t = table(game, players, cards, pars), a = players[t[0].i].name, lead = t.filter(r => r.pos === 1);
+  if (isContest(game)) return news(game, players, cards, final); const n = pars.length, t = table(game, players, cards, pars), a = players[t[0].i].name, lead = t.filter(r => r.pos === 1);
   if (game === 'match' && players.length === 2) { const m = matchPlay(cards, n), u = Math.abs(m.up); if (!m.up) return m.over ? 'The match is halved' : m.thru ? 'All square' : 'Match play'; if (m.over) return m.left ? `${a} wins ${u} and ${m.left}` : `${a} wins ${u} up`; return `${a} is ${u} up with ${m.left} to play`; }
   if (game === 'skins') { const k = skins(cards, n), who = all(lead.map(r => players[r.i].name)); if (final) return !t[0].pts ? 'Nobody won a skin' : lead.length > 1 ? `${who} share it with ${s(t[0].pts, 'skin')} each` : `${a} wins with ${s(t[0].pts, 'skin')}`; return k.last ? k.last.w >= 0 ? `${players[k.last.w].name} takes ${s(k.last.pot, 'skin')}${k.last.end ? ' for the lowest total' : ''}` : k.last.end ? `Tied. ${s(k.pot, 'skin')} left over` : `Tied. ${s(k.pot, 'skin')} on the next hole` : 'Skins'; }
   if (lead.length > 1) return `${all(lead.map(r => players[r.i].name))} ${final ? 'tie' : 'are level'}`; const d = t[1] ? t[1].par - t[0].par : 0; return final ? `${a} wins by ${s(d, 'shot')}` : `${a} leads by ${s(d, 'shot')}`;

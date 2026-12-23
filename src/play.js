@@ -7,6 +7,7 @@ import { clamp, lerp, YD, smooth } from './core/rng.js';
 import { audio } from './audio.js';
 import * as Shot from './core/shots.js';
 import { rng } from './core/rng.js';
+import * as Con from './core/contest.js';
 import { Actor, DANCES } from './render/actor.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), HALF = () => .5;
 export const LEVELS = {
@@ -21,11 +22,11 @@ export class Play {
   stop() { this.due = this.sink = null; this.hud.skip(null); this.state = 'idle'; this.viewing = null; this.run = (this.run || 0) + 1; this.o?.party?.end(); this.w.setAim(null); this.w.setLine(null); this.w.pre = null; if (this.pal) { this.w.leave(this.pal); this.pal = null; } this.hud.show(false); }
   hole() {
     this.due = this.sink = null; this.hud.skip(null);
-    const o = this.o, h = this.h = o.course.holes[o.holes[this.k]], f = this.f = fieldFor(o.course, h, o.seed || 'x'); this.pred = null;
+    const o = this.o, same = o.contest && this.f && this.h === o.course.holes[o.holes[this.k]] && this.k > (o.from || 0), h = this.h = o.course.holes[o.holes[this.k]], f = this.f = same ? this.f : fieldFor(o.course, h, o.seed || 'x'); this.pred = null;
     const a = o.wind.angle - f.heading, s = o.wind.mph * .447; this.wind = { x: Math.sin(a) * s, z: -Math.cos(a) * s, mph: o.wind.mph };
-    this.w.nearHint = undefined; this.w.pre = null; this.w.load(f, o.course.tod || o.tod, this.wind, o.fans || 0, o.holes[this.k] > 15 || h.par === 3 && (o.fans || 0) > .9); audio.wind(o.wind.mph); this.sim = simFor(f, { wind: this.wind, stimp: o.course.green, cupScale: this.L.cup });
+    this.w.nearHint = undefined; this.w.pre = null; if (!same) this.w.load(f, o.course.tod || o.tod, this.wind, o.fans || 0, o.holes[this.k] > 15 || h.par === 3 && (o.fans || 0) > .9); audio.wind(o.wind.mph); this.sim = simFor(f, { wind: this.wind, stimp: o.course.green, cupScale: this.L.cup });
     this.strokes = 0; this.stats = { fw: null, gir: false, putts: 0, drive: 0 }; this.ball = { x: f.teePos.x, y: f.teePos.y, z: f.teePos.z }; this.lastLie = 'tee'; this.w.hidePin = false; this.recs = [];
-    this.hud.hole(this); this.o.party?.hole(this); this.intro();
+    this.hud.hole(this); this.o.party?.hole(this); same ? this.endIntro() : this.intro(); /* a contest stays on its hole for every ball */
   }
   intro() { // fly from the green back to the tee
     this.state = 'intro'; this.t = 0; this.hud.show(false); this.hud.intro(this); this.w.placeBall({ ...this.ball, y: this.ball.y + .02 }); this.w.golfer.g.visible = false; if (this.pal) this.pal.g.visible = false; const f = this.f, L = f.line, seg = [0]; for (let i = 1; i < L.length; i++) seg.push(seg[i - 1] + Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1]));
@@ -182,7 +183,7 @@ export class Play {
   settle() {
     if (this.state !== 'settle') return; if (this.viewing) { const v = this.viewing; this.viewing = null; this.state = 'wait'; return v(); }
     const run = this.run, b = this.b, f = this.f, go = (msg, tone, flag = 0) => { this.hud.banner(msg, tone); this.state = 'wait'; this.log(flag); this.later(() => this.state === 'wait' && this.run === run && this.upNext(), msg ? 1300 : 350); };
-    if (b.state === 'holed') return this.holed(); const total = Math.hypot(b.x - this.from.x, b.z - this.from.z) * YD, s = f.surface(b.x, b.z);
+    if (this.o.contest) return this.measured(); if (b.state === 'holed') return this.holed(); const total = Math.hypot(b.x - this.from.x, b.z - this.from.z) * YD, s = f.surface(b.x, b.z);
     if (this.strokes === 1 && this.h.par > 3) { const ok = s === 'fairway' || s === 'green' || s === 'fringe'; this.stats.fw = ok; if (ok) this.stats.drive = Math.round(total); }
     if (f.mini && (b.state === 'water' || !f.on(b.x, b.z))) { const wet = b.state === 'water'; this.strokes++; this.ball = { ...this.from }; audio.groan(); if (this.limit()) return; return go([wet ? 'Splash' : 'Off the course', 'One-stroke penalty. Play it again from the same spot.'], 'bad', wet ? Shot.WET : Shot.OUT); }
     if (b.state === 'water') { this.strokes++; const d = this.dropSpot(); this.ball = this.grid({ ...d }); audio.groan(); if (this.limit()) return; return go(['In the water', 'One-stroke penalty. Dropping by the hazard.'], 'bad', Shot.WET); }
@@ -192,6 +193,13 @@ export class Play {
     this.sour = ['deep', 'bunker', 'sand'].includes(s) || this.putting; if (this.putting) { const a = new Actor(this.w.golfer, 'ready', { idle: false }); this.w.golfer.fade(.4); a.o.at = [-.75, .1]; a.o.turn = -.7; a.play(left < 1 ? 'facepalm' : 'slump'); } if (this.putting) return go(left < 1.5 ? null : [left * 3.281 > 99 ? `${Math.round(left * YD)} yd left` : `${Math.round(left * 3.281)} ft left`, '']);
     const lie = { fairway: 'Fairway', green: 'On the green', fringe: 'On the fringe', semi: 'First cut', rough: 'Rough', deep: 'Deep rough', bunker: 'Bunker', sand: 'Sandy waste', path: 'Cart path', tee: 'Tee box' }[s]; const ft = left * 3.281;
     if (s === 'green' && ft < 12 && this.dist > 30) { audio.crowd(ft < 5 ? .8 : .4); this.w.cheer(ft < 5 ? 1 : .55); } go([lie, s === 'green' ? `${Math.round(ft)} ft from the hole` : `${Math.round(total)} yd${this.carry && total > 60 ? `, ${Math.round(this.carry)} carry` : ''}`], ['fairway', 'green'].includes(s) ? 'good' : s === 'bunker' || s === 'deep' ? 'bad' : '');
+  }
+  // Contests: one shot, measured where it stops.
+  measured() {
+    const kind = this.o.contest, b = this.b, f = this.f, ace = b.state === 'holed', wet = b.state === 'water'; this.ball = this.grid(ace ? { x: f.pin.x, z: f.pin.z } : { x: b.x, z: b.z }); const s = ace ? 'green' : f.surface(this.ball.x, this.ball.z), out = !wet && s === 'ob', flags = Shot.HOLED | (wet ? Shot.WET : 0) | (out ? Shot.OUT : 0), v = Con.mark(kind, f, this.ball, flags), top = this.o.party.top?.v ?? Con.MISS, yd = Con.yards(f, this.ball);
+    this.state = 'done'; this.stats.fw = null; this.log(flags); this.w.grid(0); this.w.setAim(null); this.w.setLine(null); const miss = v >= Con.MISS, good = !miss && v < top; if (miss) audio.groan(); else { const k = ace ? 2 : kind === 'pin' ? v < 60 ? 1.4 : v < 180 ? .8 : .3 : yd > 300 ? 1.2 : yd > 260 ? .7 : .3; audio.crowd(Math.min(1.8, k)); this.w.cheer(k); }
+    this.hud.banner(miss ? [wet ? 'In the water' : out ? 'Out of bounds' : 'Missed the fairway', kind === 'drive' && !wet && !out ? `${this.hud.d(yd / YD)}, but it does not count` : 'That one does not count'] : [Con.text(kind, v), good ? top < Con.MISS ? 'The new one to beat' : 'The one to beat' : `${Con.text(kind, top)} is the one to beat`], miss ? 'bad' : good ? 'good' : '');
+    if (this.pal) this.pal.g.visible = false; const i = this.o.holes[this.k], r = { i, par: this.h.par, strokes: v, ...this.stats, recs: this.recs, last: this.k === this.o.holes.length - 1 }; this.hud.show(false); this.o.onHole(r);
   }
   grid(p) { p.x = Shot.spot(p.x); p.z = Shot.spot(p.z); p.y = this.f.height(p.x, p.z); return p; }
   // Fill in how the last shot ended, for replays and for anyone watching.

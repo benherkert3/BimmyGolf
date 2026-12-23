@@ -2,6 +2,7 @@ import { YD, clamp } from './core/rng.js';
 import { maxCarry, allowedShots, SHOTS } from './core/clubs.js';
 import { SURF } from './core/field.js';
 import { toPar } from './core/career.js';
+import { CONTESTS } from './core/contest.js';
 import { GROUND } from './render/palette.js';
 import { paint } from './render/mini.js';
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -15,15 +16,15 @@ export class Hud {
   }
   d(m, short) { return short ? this.units === 'm' ? `${m.toFixed(1)} m` : `${Math.round(m * 3.281)} ft` : this.units === 'm' ? `${Math.round(m)} m` : `${Math.round(m * YD)} yd`; }
   show(v) { this.root.hidden = !v; $('#pinTag').hidden = !v; $('#landTag').hidden = !v; if (!v) { $('#live').hidden = $('#swingInfo').hidden = true; this.map(false); $('#shotPanel').hidden = true; this.clear(); } }
-  watching(p) { this.show(true); this.root.classList.add('quiet', 'watching'); $('#pinTag').hidden = $('#landTag').hidden = true; $('#stroke').textContent = `Shot ${p.strokes || 1}`; $('#total').textContent = ''; const w = p.wind, a = Math.atan2(w.x, -w.z) - p.aim; $('#windArrow').style.transform = `rotate(${a}rad)`; $('#windMph').textContent = Math.round(w.mph); this.drawMini(); }
+  watching(p) { this.show(true); this.root.classList.add('quiet', 'watching'); $('#pinTag').hidden = $('#landTag').hidden = true; $('#stroke').textContent = p.o.contest ? `Ball ${p.k + 1} of ${p.o.holes.length}` : `Shot ${p.strokes || 1}`; $('#total').textContent = ''; const w = p.wind, a = Math.atan2(w.x, -w.z) - p.aim; $('#windArrow').style.transform = `rotate(${a}rad)`; $('#windMph').textContent = Math.round(w.mph); this.drawMini(); }
   zoomed(z) { $('#btnZoom').setAttribute('aria-pressed', z > .05); $('#btnZoom').setAttribute('aria-label', z > .9 ? 'Zoom back in' : 'Zoom out'); $('#zoomPlus').style.display = z > .9 ? '' : 'none'; }
   hole(p) { this.root.classList.toggle('putt', !!p.f.mini); this.paint(p.f); $('#hNo').textContent = p.h.n; $('#hPar').textContent = `Par ${p.h.par}`; $('#hYd').textContent = this.d(p.h.yards / YD, p.f.mini); }
-  intro(p) { const e = $('#intro'); e.hidden = !p; if (p) e.innerHTML = `<p>${esc(p.o.course.name)}</p><h2>${p.h.name ? esc(p.h.name) : `Hole ${p.h.n}`}</h2><p>${p.h.name ? `Hole ${p.h.n}, par` : 'Par'} ${p.h.par}, ${this.d(p.h.yards / YD, p.f.mini)}</p><small>Tap to skip</small>`; }
+  intro(p) { const e = $('#intro'); e.hidden = !p; if (p) e.innerHTML = `<p>${esc(p.o.course.name)}</p><h2>${p.h.name ? esc(p.h.name) : `Hole ${p.h.n}`}</h2><p>${p.h.name ? `Hole ${p.h.n}, par` : 'Par'} ${p.h.par}, ${this.d(p.h.yards / YD, p.f.mini)}</p>${p.o.contest ? `<p>${CONTESTS[p.o.contest].name}</p>` : ''}<small>Tap to skip</small>`; }
   shot(p) {
     this.root.classList.remove('quiet', 'watching'); $('#live').hidden = $('#swingInfo').hidden = true;
     const al = allowedShots(p.club, p.lie); const seg = (k, l) => l.map(([v, n, on, dis]) => `<button data-v="${k}:${v}" aria-pressed="${on}" ${dis ? 'disabled' : ''}>${n}</button>`).join('');
     $('#shotPanel').innerHTML = p.putting ? '<p>Pull back for pace, flick through the ball.</p>' : `<div class="seg">${seg('shot', al.map(s => [s, SHOTS[s].name, p.shot === s]))}</div><div class="seg">${seg('shape', [[-1, 'Draw', p.shape === -1], [1, 'Fade', p.shape === 1]])}</div><div class="seg">${seg('loft', [[-1, 'Low', p.loft === -1], [1, 'High', p.loft === 1]])}</div>`;
-    $('#btnShot').hidden = p.putting; $('#lie').textContent = p.f.mini ? 'Par ' + p.h.par : SURF[p.lie].label; $('#stroke').textContent = `Shot ${p.strokes + 1}`; const m = p.o.score?.(); $('#total').textContent = m === undefined ? '' : toPar(m);
+    $('#btnShot').hidden = p.putting; $('#lie').textContent = p.f.mini ? 'Par ' + p.h.par : SURF[p.lie].label; $('#stroke').textContent = p.o.contest ? `Ball ${p.k + 1} of ${p.o.holes.length}` : `Shot ${p.strokes + 1}`; const m = p.o.contest ? undefined : p.o.score?.(); $('#total').textContent = m === undefined ? '' : toPar(m);
   }
   update(p) {
     const c = p.club, full = maxCarry(c, p.o.attr, p.lie, p.shot) / YD, ft = p.dist * 3.281; $('#clubName').textContent = c.name; $('#clubYd').textContent = p.putting ? `Up to ${this.units === 'm' ? p.puttMax.toFixed(0) + ' m' : Math.round(p.puttMax * 3.281) + ' ft'}` : `${this.d(full)} carry`; const n = [p.shot !== 'full' && SHOTS[p.shot].name, p.shape < 0 ? 'Draw' : p.shape > 0 ? 'Fade' : 0, p.loft < 0 ? 'Low' : p.loft > 0 ? 'High' : 0].filter(Boolean).join(' '); $('#btnShot').textContent = n || 'Shot type';
