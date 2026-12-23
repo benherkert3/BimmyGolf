@@ -2,6 +2,31 @@
 
 Each finished build that goes to the website and the shared Claude link gets an entry here.
 
+## v0.4 (23 December 2026)
+
+A big one for playing with friends, plus full offline play, season-long bets in the career, and a lighter, steadier game on phones.
+
+### New
+- Trash talk: a Talk button in shared rounds sends taunts, dances and one-liners that everyone sees. You can mute the others.
+- Rematch: keep the same players and the same code after a round. The host gets a new course by chance and can change it to any of the 60.
+- The end of a shared round shows the winner dancing while the others take it badly, with the full scoreboard, Rematch and Quit.
+- Rivalry record: wins, losses, streaks, biggest win and your last 20 rounds against each person you play online.
+- Weekly challenge: one course, the same pins, wind and skills for everybody, new every Monday. Start a crew with a code and share one leaderboard, on the website.
+- Career: season-long bets with Chalmers, Lammy and Bill Craps, with messages, comebacks and a payoff at the end of the season. Existing careers join in from the next event.
+- Offline play: Settings can save every course to your device (13 MB), and shows how to put the game on your home screen.
+
+### Better
+- Online games recover by themselves from a locked phone, a call or lost signal, and say who has dropped out. If the game closes completely, the main menu offers Rejoin. If the host leaves, someone else takes over.
+- Phones draw about 40% less for the same picture, tree edges are smoother, and there is a little more grass.
+- Phones in low power mode keep a sharp picture.
+- Golfers bend their knees on slopes, so their feet stay on the ground.
+- The game opens with a weak signal instead of waiting for it, and saved courses stay saved after an update.
+- Save codes now include your rivals and crew.
+
+### Fixed
+- Memory use no longer grows with every hole played.
+- The picture comes back when a phone takes the graphics away from the game.
+
 ## v0.3.3 (23 December 2026)
 
 ### Changed

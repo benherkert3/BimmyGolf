@@ -58,9 +58,9 @@ function trunk(k) {
   if (/oak|maple|cypress|euc|cork|gum|ti/.test(k)) { const r = rng(k + 'b'); for (let i = 0; i < 5; i++) { const g = new THREE.CylinderGeometry(w * .2, w * .5, s.r * .74, 4).translate(0, s.r * .37, 0); g.rotateZ(r.range(.5, .95)); g.rotateY(i * 1.3 + r()); g.translate(0, s.base * r.range(.8, 1.2), 0); parts.push(g); } }
   return mergeGeometries(parts);
 }
-const geoCache = new Map(), matCache = new Map(); const memo = (m, k, f) => m.get(k) || (m.set(k, f()), m.get(k));
+const geoCache = new Map(), matCache = new Map(); const memo = (m, k, f) => { let v = m.get(k); if (!v) { v = f(); v.userData.keep = true; m.set(k, v); } return v; }; // shared by every hole, never thrown away
 function leafMat(kind) {
-  const m = new THREE.MeshLambertMaterial({ map: leafTexture(kind), alphaTest: .42, side: THREE.DoubleSide, vertexColors: true });
+  const m = new THREE.MeshLambertMaterial({ map: leafTexture(kind), alphaTest: .42, alphaToCoverage: true, side: THREE.DoubleSide, vertexColors: true });
   m.onBeforeCompile = s => { s.uniforms.uTime = shared.uTime;
     s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vec3 ip=instanceMatrix[3].xyz; float sw=sin(uTime*1.3+ip.x*.13+ip.z*.17)+.5*sin(uTime*2.9+ip.x*.4+position.y*6.); transformed.x+=sw*.006*position.y*position.y; transformed.z+=sw*.004*position.y;`);

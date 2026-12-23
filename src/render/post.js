@@ -1,5 +1,5 @@
 // Finishing passes: contact shadows from depth, soft glow, colour grade. Also the mirrored view used by water.
-import * as THREE from 'three';
+import * as THREE from 'three'; import { MIRROR } from './terrain.js';
 const quad = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
 export class Post {
   constructor(r) {
@@ -38,9 +38,11 @@ export class Post {
 }
 // Mirrors the scene in the nearest visible water surface.
 export class Mirror {
-  constructor(r) { this.r = r; this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 0 }); this.cam = new THREE.PerspectiveCamera(); this.u = { tRefl: { value: this.rt.texture }, uReflM: { value: new THREE.Matrix4() }, uReflY: { value: -1e5 }, uReflOn: { value: 0 } }; this.on = true; this.fr = new THREE.Frustum(); this.m = new THREE.Matrix4(); this.plane = new THREE.Plane(); }
+  constructor(r) { this.r = r; this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 0 }); this.cam = new THREE.PerspectiveCamera(); this.cam.layers.enable(MIRROR); this.u = { tRefl: { value: this.rt.texture }, uReflM: { value: new THREE.Matrix4() }, uReflY: { value: -1e5 }, uReflOn: { value: 0 } }; this.on = true; this.fr = new THREE.Frustum(); this.m = new THREE.Matrix4(); this.plane = new THREE.Plane(); }
   size(w, h, k) { this.rt.setSize(Math.max(2, w * k | 0), Math.max(2, h * k | 0)); }
   render(scene, cam, planes, hide) {
+    // Reflections can lag a frame behind: the ripples hide it, and each water point still looks up where it was.
+    if (this.on && this.u.uReflOn.value && this.last === planes && this.every > 1 && (this.k = (this.k || 0) + 1) % this.every) return; this.last = planes;
     this.u.uReflOn.value = 0; if (!this.on || !planes?.length) return; cam.updateMatrixWorld(); this.fr.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); let best = null, bs = 0;
     for (const p of planes) { if (!this.fr.intersectsObject(p.o) || cam.position.y < p.y + .05) continue; const b = p.o.geometry.boundingSphere, s = p.sea ? .35 : b.radius / Math.max(8, Math.hypot(b.center.x - cam.position.x, b.center.z - cam.position.z) - b.radius * .7); if (s > bs) { bs = s; best = p; } }
     // Prefer the water that actually fills the picture: test a few points on screen.

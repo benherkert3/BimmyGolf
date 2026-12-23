@@ -63,17 +63,24 @@ gGrass=(1.-bk)*(1.-edge(dP,w+.05))*(1.-wood*(1.-rough*.8)); gLush=max(edge(dF+.2
 // Mown grass leans one way: stripes look light when you look along the lean and dark against it.
 vec2 vd=normalize(cameraPosition.xz-vP.xz); float lean=dot(vd,normalize(vec2(-.28,.96))); col*=1.+stripe*.13*lean*gLush*(1.-edge(dG,w)); col=mix(vec3(dot(col,vec3(.3,.55,.15))),col,.80); col*=mix(vec3(1.),vec3(1.13,1.,.70),gGrass); diffuseColor.rgb=col;
 `;
+// Layers: 0 is seen by everything, NEAR only by the real camera, MIRROR only by the one that draws reflections.
+export const NEAR = 2, MIRROR = 1;
+// A grid of ground cut into tiles that share their points, so only the ones in view are drawn, plus one coarse copy for reflections.
+function tiles(g, geo, mat, nx, nz, keep, size, coarse, extra, flip) { // keep(a, b, d, e): draw this cell?
+  const P = geo.attributes.position.array, add = (ix, layer) => { if (!ix.length) return; const q = new THREE.BufferGeometry(); for (const k in geo.attributes) q.setAttribute(k, geo.attributes[k]); q.setIndex(new THREE.BufferAttribute(new Uint32Array(ix), 1)); const box = new THREE.Box3(), v = new THREE.Vector3(); for (const i of ix) box.expandByPoint(v.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2])); q.boundingBox = box; q.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(q, mat); m.receiveShadow = true; m.layers.set(layer); m.matrixAutoUpdate = false; g.add(m); };
+  const cells = (i0, i1, j0, j1, st, out) => { for (let j = j0; j < j1; j += st) for (let i = i0; i < i1; i += st) { const x = Math.min(i + st, nx - 1), z = Math.min(j + st, nz - 1), a = j * nx + i, b = j * nx + x, d = z * nx + i, e = z * nx + x; if (keep(a, b, d, e)) flip ? out.push(a, b, d, b, e, d) : out.push(a, d, b, b, d, e); } return out; };
+  for (let j = 0; j < nz - 1; j += size) for (let i = 0; i < nx - 1; i += size) add(cells(i, Math.min(nx - 1, i + size), j, Math.min(nz - 1, j + size), 1, []), NEAR); add(cells(0, nx - 1, 0, nz - 1, coarse, []).concat(Array.from(extra || [])), MIRROR); if (extra) add(extra, NEAR);
+}
 export function buildTerrain(f, light, sunLocal) {
   shared.uNoise.value = noiseTexture();
   const g = new THREE.Group(), c = GROUND[f.course.biome] || GROUND.parkland, C = h => ({ value: new THREE.Color(h) });
   const nx = f.nx + 1, nz = f.nz + 1, S = 2 * (nx + nz), pos = new Float32Array((nx * nz + S) * 3);
   for (let j = 0, k = 0; j < nz; j++) for (let i = 0; i < nx; i++, k += 3) { pos[k] = f.x0 + i * CELL; pos[k + 1] = f.H[j * nx + i]; pos[k + 2] = f.z0 + j * CELL; }
-  const idx = new Uint32Array((f.nx * f.nz + S) * 6); let q = 0;
-  for (let j = 0; j < f.nz; j++) for (let i = 0; i < f.nx; i++) { const a = j * nx + i, b = a + 1, d = a + nx, e = d + 1; idx[q++] = a; idx[q++] = d; idx[q++] = b; idx[q++] = b; idx[q++] = d; idx[q++] = e; }
+  const idx = new Uint32Array(S * 6); let q = 0;
   // Skirt around the edge hides any gap to the distant ground.
   const rim = []; for (let i = 0; i < nx; i++) rim.push(i); for (let j = 1; j < nz; j++) rim.push(j * nx + nx - 1); for (let i = nx - 2; i >= 0; i--) rim.push((nz - 1) * nx + i); for (let j = nz - 2; j > 0; j--) rim.push(j * nx);
   rim.forEach((v, i) => { const o = nx * nz + i; pos[o * 3] = pos[v * 3]; pos[o * 3 + 1] = pos[v * 3 + 1] - 7; pos[o * 3 + 2] = pos[v * 3 + 2]; const m = (i + 1) % rim.length, v2 = rim[m], o2 = nx * nz + m; idx[q++] = v; idx[q++] = v2; idx[q++] = o; idx[q++] = v2; idx[q++] = o2; idx[q++] = o; });
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(new THREE.BufferAttribute(idx.subarray(0, q), 1));
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const nor = new Float32Array(pos.length); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const h = (a, b) => f.H[Math.min(nz - 1, Math.max(0, b)) * nx + Math.min(nx - 1, Math.max(0, a))], x = h(i - 1, j) - h(i + 1, j), z = h(i, j - 1) - h(i, j + 1), y = 2 * CELL, l = Math.hypot(x, y, z), k = (j * nx + i) * 3; nor[k] = x / l; nor[k + 1] = y / l; nor[k + 2] = z / l; }
   rim.forEach((v, i) => { for (let a = 0; a < 3; a++) nor[(nx * nz + i) * 3 + a] = nor[v * 3 + a]; });
   geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
@@ -93,18 +100,18 @@ export function buildTerrain(f, light, sunLocal) {
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 reflectedLight.directDiffuse*=1.-.84*sh; reflectedLight.indirectDiffuse*=1.-.30*sh;
       { vec3 V=normalize(cameraPosition-vP); float back=pow(max(dot(-V,uSunL),0.),3.); float gz=pow(1.-max(V.y,0.),3.); vec3 tint=diffuseColor.rgb*vec3(1.25,1.15,.55); reflectedLight.directDiffuse+=gGrass*(1.-sh)*uSunC*tint*(back*.55+gz*.10); reflectedLight.indirectDiffuse*=1.+gGrass*gz*.18; }`); };
-  const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; g.add(mesh); g.userData.u = u;
-  g.add(farGround(f, c)); return g;
+  tiles(g, geo, mat, nx, nz, () => true, 56, 4, idx.subarray(0, q)); g.userData.u = u;
+  farGround(g, f, c); return g;
 }
 // Whole-course ground at lower detail: neighbouring holes, hills, coastline.
-function farGround(f, c) {
-  const G = f.course.grid, st = 2, w = Math.floor((G.w - 1) / st) + 1, h = Math.floor((G.h - 1) / st) + 1, pos = new Float32Array(w * h * 3), uv = new Float32Array(w * h * 2), idx = [];
+function farGround(g, f, c) {
+  const G = f.course.grid, st = 2, w = Math.floor((G.w - 1) / st) + 1, h = Math.floor((G.h - 1) / st) + 1, pos = new Float32Array(w * h * 3), uv = new Float32Array(w * h * 2);
   for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) { const e = G.x0 + i * st * G.step, n = G.y0 + j * st * G.step, [x, z] = f.toLocal(e, n); const ins = Math.min(x - f.x0, f.x1 - x, z - f.z0, f.z1 - z); pos[k * 3] = x; pos[k * 3 + 1] = demAt(f.course, e, n) - (ins > -12 ? .9 : .1); pos[k * 3 + 2] = z; uv[k * 2] = i / (w - 1); uv[k * 2 + 1] = j / (h - 1); }
-  for (let j = 0; j < h - 1; j++) for (let i = 0; i < w - 1; i++) { const a = j * w + i, b = a + 1, d = a + w, e = d + 1; let inside = true; for (const v of [a, b, d, e]) if (Math.min(pos[v * 3] - f.x0, f.x1 - pos[v * 3], pos[v * 3 + 2] - f.z0, f.z1 - pos[v * 3 + 2]) < 6) inside = false; if (!inside) idx.push(a, b, d, b, e, d); }
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+  const inner = v => Math.min(pos[v * 3] - f.x0, f.x1 - pos[v * 3], pos[v * 3 + 2] - f.z0, f.z1 - pos[v * 3 + 2]) >= 6, all = []; for (let j = 0; j < h - 1; j++) for (let i = 0; i < w - 1; i++) { const a = j * w + i; all.push(a, a + 1, a + w, a + 1, a + w + 1, a + w); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(all); geo.computeVertexNormals(); geo.setIndex(null);
   const cm = courseMap(f.course, c), m = new THREE.MeshLambertMaterial({ map: cm.tex });
   m.onBeforeCompile = s => { s.uniforms.uNoise = shared.uNoise; s.uniforms.tLake = { value: cm.lake }; s.vertexShader = 'varying vec3 vP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position;'); s.fragmentShader = 'uniform sampler2D uNoise,tLake; varying vec3 vP;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nif(texture2D(tLake,vec2(vMapUv.x,1.-vMapUv.y)).r>.5) discard;\nfloat a=texture2D(uNoise,vP.xz*.006).r,b=texture2D(uNoise,vP.xz*.05).g; float d=texture2D(uNoise,vP.xz*.21).b; diffuseColor.rgb*=.66+.34*a+.26*b+.16*d; diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.14,1.02,.72),smoothstep(.45,.8,a)*.45); diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.55,.15))),diffuseColor.rgb,.80)*vec3(1.09,1.,.78);'); };
-  return new THREE.Mesh(geo, m);
+  tiles(g, geo, m, w, h, (a, b, d, e) => !(inner(a) && inner(b) && inner(d) && inner(e)), 40, 3, null, true);
 }
 // Top-down painting of the course, used for distant ground and scattering far trees.
 export function courseMap(course, c = GROUND[course.biome] || GROUND.parkland) {

@@ -9,6 +9,7 @@ A 3D golf game for desktop and mobile browsers. Play single rounds as Bimmy, Her
     npm run build      # makes dist/, a static site that works on any web host
     npm run preview    # serves dist/ at http://localhost:4173
     npm run lan        # serves dist/ to phones on the same Wi-Fi or hotspot, with live online games
+    npm run build:dev  # a copy with test hooks in dev-build/, for the browser tests below
     npm test           # rules, swings, idles, lip-outs and career checks
 
 ## On a phone, outside Claude
@@ -23,9 +24,12 @@ A 3D golf game for desktop and mobile browsers. Play single rounds as Bimmy, Her
 - `src/core/looks.js` how Bimmy, Herk and the tour regulars look
 - `src/stage.js` the menu scene; `src/music.js` the background music; `src/records.js` Play Now history
 - `src/friends.js` pass and play, online and challenge screens; `src/party.js` a shared round; `src/net.js` connections, `src/relay.js` online games without Claude; `src/render/crowd.js` spectators
+- `src/rivals.js` head-to-head records and trash talk; `src/weekly.js`, `src/core/week.js` and `src/crew.js` the weekly challenge and its leaderboard; `src/core/feuds.js` the career's season bets
+- `src/offline.js` and `public/sw.js` offline play; the build fills in the file list (`vite.config.js`)
 - `src/play.js` a hole being played; `src/main.js` menus and career screens
 - `tools/logo.mjs` draws the logo; the rest of `tools/` rebuilds `public/courses/` from map data: `fetch.mjs`, `fetch-dem.mjs`, then `build.mjs` and `repair-heights.mjs`
 - `test/` `core.mjs` club distances, `holes.mjs` every hole, `career.mjs` and `balance.mjs` difficulty, `lip.mjs` lip-outs, `swing.mjs` clipping, wrist bend and jumps in the swing, `idle.mjs` clubs against the ground, `tees.mjs` blocked tees, `spikes.mjs` survey errors, `size.mjs` online message size, `net.mjs` joining and dropped connections, `relay.mjs` the public relays (needs the internet)
+- Browser tests, in a real Edge or Chrome: `online.mjs` a four-player game over the relays with dropouts, `crew.mjs` the weekly leaderboard, `offline.mjs` no signal and updates, `lost.mjs` lost graphics, `speed.mjs` drawing cost, `feet.mjs` feet on slopes
 - `view.html` (dev server only) looks at any hole, e.g. `view.html?c=pebble&h=7&cam=tee`; `lab.html` looks at golfers up close
 
 ## Credits and names
