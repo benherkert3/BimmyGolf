@@ -19,9 +19,9 @@ export function settle(cards, sides, stake, n) {
   }
   return { owe, log, carry, total: owe.map(r => r.reduce((a, b) => a + b, 0)) };
 }
-export const debts = (s, names) => s.owe.flatMap((r, i) => r.map((v, j) => v > 0 ? `${names[j]} owes ${names[i]} ${cash(v)}` : null)).filter(Boolean);
-export function holeNews(s, k, names, stake, last) {
+export const debts = (s, names, team) => s.owe.flatMap((r, i) => r.map((v, j) => v > 0 ? `${names[j]} ${team ? 'owe' : 'owes'} ${names[i]} ${cash(v)}${team ? ' each' : ''}` : null)).filter(Boolean);
+export function holeNews(s, k, names, stake, last, team) {
   const h = s.log[k]; if (!h) return '';
-  if (h.win >= 0) return `${names[h.win]} takes ${cash(h.each)}${names.length > 2 ? ' from everyone' : ''}`;
+  if (h.win >= 0) return `${names[h.win]} ${team ? 'take' : 'takes'} ${cash(h.each)}${team ? ' each' : names.length > 2 ? ' from everyone' : ''}`;
   return last ? 'Tied, so nobody takes the last hole' : `Tied. The next hole is worth ${cash(stake * (1 + h.carry))}`;
 }

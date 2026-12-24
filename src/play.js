@@ -16,6 +16,8 @@ export const LEVELS = {
   standard: { assist: .3,  wind: false, tick: true,  read: .5,  cup: 1.08, tap: .42 },
   tour:     { assist: 0,   wind: false, tick: false, read: .18, cup: 1, tap: .3 },
 };
+// How straight and how well judged a computer golfer's swing is.
+export const BOTS = { relaxed: { p: .07, d: .52 }, standard: { p: .04, d: .32 }, tour: { p: .018, d: .14 } };
 export class Play {
   constructor(world, hud) { this.w = world; this.hud = hud; this.state = 'idle'; this.speed = 1; this.bind(); }
   // o: { course, holes: [index], attr, level, wind: {mph, angle}, tod, seed, stimp, practice, onHole(i, strokes, stats), onDone() }
@@ -40,7 +42,7 @@ export class Play {
   // Something that happens after a pause. A tap brings it forward.
   later(fn, ms) { this.due = { fn, t: ms / 1000 * (this.quick ? .55 : 1) }; }
   skip() {
-    if (this.filming) return false; const s = this.state; if (s === 'intro') { this.endIntro(); return true; } if (s === 'watch') { this.speed = 5; this.t = Math.max(this.t, .7); return true; } if (s === 'fly') { this.speed = this.speed < 5 ? 5 : 60; return true; }
+    if (this.filming) return false; const s = this.state; if (s === 'intro') { this.endIntro(); return true; } if (s === 'think') { this.t = Math.max(this.t, 1.15); return true; } if (s === 'watch') { this.speed = 5; this.t = Math.max(this.t, .7); return true; } if (s === 'fly') { this.speed = this.speed < 5 ? 5 : 60; return true; }
     if (this.due && s !== 'paused') { const d = this.due; this.due = null; if (this.sink) this.sunk(); d.fn(); return true; } if (s === 'aim' && this.w.pre) { this.w.stepUp(.3); return false; } return false;
   }
   // The ball falling into the cup: over the edge, off the far wall, and a rattle at the bottom.
@@ -142,6 +144,14 @@ export class Play {
     this.state = 'fly'; this.t = 0; this.acc = 0; this.carry = null; this.apex = 0; this.speed = 1; this.w.setAim(null); this.w.setLine(null); this.w.stepUp(.01); if (!this.f.mini) this.hold = this.w.golfer.strike(sw.power * (this.shot === 'full' ? 1 : .5), this.putting); this.contact = () => { audio.hit(this.club.id, clamp(.35 + sw.power * .7), this.lie); this.w.fx.strike(b, this.lie, this.aim, sw.power, this.w.golfer.kind); }; if (this.pal) this.pal.act.gz = [-.9, 0, 0]; if (this.lie === 'tee' && this.club.id === 'D') navigator.userActivation?.hasBeenActive && navigator.vibrate?.(12);
     this.hud.swinging(false); this.hud.flying(this, sw); this.w.trailAdd(V(this.b.x, this.b.y, this.b.z));
   }
+  // The computer plays this shot: read the line, stay out of trouble, then swing.
+  auto(level) {
+    const f = this.f, b = this.ball, side = p => (p.x - b.x) * Math.cos(this.aim) + (p.z - b.z) * Math.sin(this.aim), bad = p => p.state === 'water' || !f.mini && ['water', 'ob'].includes(f.inBounds(p.end.x, p.end.z) ? f.surface(p.end.x, p.end.z) : 'ob');
+    if (!f.mini) { for (let i = 0; i < 3; i++) { const p = this.predict(this.tick ?? 1, this.putting ? 'line' : true), at = this.putting ? p.pts.reduce((m, q) => Math.hypot(q.x - f.pin.x, q.z - f.pin.z) < Math.hypot(m.x - f.pin.x, m.z - f.pin.z) ? q : m, p.end) : p.end, far = Math.max(1, Math.hypot(at.x - b.x, at.z - b.z)), t = this.putting ? side(at) - side(f.pin) : side(at); if (Math.abs(t) < .02) break; this.aim -= clamp(t / far, -.3, .3) * (this.putting ? .85 : .9); }
+      this.refresh(true); if (!this.putting && bad(this.predict(this.tick ?? 1, true))) { const a = this.aim, w = this.tick ?? 1; let ok = false; for (const [q, d] of [[1, .05], [1, -.05], [.88, 0], [1, .1], [1, -.1], [.75, 0], [.88, .1], [.88, -.1], [.6, 0], [1.06, 0], [.5, .15], [.5, -.15]]) { this.aim = a + d; if (!bad(this.predict(Math.min(1, w * q), true))) { this.tick = Math.min(1, w * q); ok = true; break; } } if (!ok) this.aim = a; } }
+    const B = BOTS[level] || BOTS.standard, g = () => (Math.random() + Math.random() + Math.random() - 1.5) / .75, p = clamp((this.tick ?? 1) * (1 + g() * B.p), .03, 1.02), dev = clamp(g() * B.d, -1, 1); this.plan = { power: p, dev, tempo: 0, ang: dev * 15, dur: 200 };
+    this.dirty = false; this.camAddress(); this.w.address(b, this.aim, this.club); this.w.setAim(null); this.w.setLine(null); this.hud.watching(this); this.state = 'think'; this.t = this.quick ? .55 : -.2 - Math.random() * .7;
+  }
   // Show someone else's shot from start to finish, then call back.
   watch(r, from, done) {
     this.closing = false;
@@ -158,6 +168,7 @@ export class Play {
     if (this.state === 'intro') { this.t += dt; if (this.tour) { if (this.t < this.tour) return this.townCam(this.t / this.tour); this.tour = this.t = 0; this.introCam(0); this.w.snap(); } this.introCam(this.t / 4.6); if (this.t > (this.quick ? .9 : 5.2)) this.endIntro(); return; }
     if (this.state === 'aim' && this.dirty) { this.dirty = false; this.camAddress(); this.w.address(this.ball, this.aim, this.club); if (this.putting) this.refresh(false); else { const p = this.predict(this.tick ?? 1); this.land = p.land; this.w.setAim(p.land, clamp(Math.hypot(p.land.x - this.ball.x, p.land.z - this.ball.z) * .028, .7, 6)); this.hud.update(this); } }
     if (this.state === 'watch') { const t = this.t += dt, p = this.rec2.power * (this.putting ? 1 : .96), G = this.w.golfer; if (t < .7) return; if (t < 1.5) G.swingTo(p * smooth(.7, 1.45, t), 0); else { this.state = 'fly'; this.t = 0; this.acc = 0; this.carry = null; this.apex = 0; this.speed = 1; this.hold = G.strike(this.rec2.power, this.putting); this.contact = () => { audio.hit(this.club.id, clamp(.35 + this.rec2.power * .7), this.lie); this.w.fx.strike(this.ball, this.lie, this.aim, this.rec2.power, G.kind); }; this.w.trailAdd(V(this.b.x, this.b.y, this.b.z)); } return; }
+    if (this.state === 'think') { const t = this.t += dt, s = this.plan, G = this.w.golfer; if (t > .7 && this.w.pre) this.w.stepUp(.3); if (t < 1.15) return; const q = this.putting ? s.power : Math.pow(clamp(s.power), .8); if (t < 1.95) return G.swingTo(q * smooth(1.15, 1.9, t), 0); this.hit(s); return; }
     if (this.state !== 'fly') return; const b = this.b, W = this.w; if (this.contact) { if ((this.hold -= dt) > 0) return; this.contact(); this.contact = null; } this.t += dt; // the ball waits for the club
     this.acc += dt * this.speed * (this.putting ? 1 : b.state === 'fly' ? 1.3 : 1.15); let n = 0; const rate = 1 / 240;
     while (this.acc > rate && (b.state === 'fly' || b.state === 'roll') && n++ < 160) {

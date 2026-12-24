@@ -1,0 +1,16 @@
+// 2v2: partners, scramble, best ball, team bets and pairs cups. Rules only.
+import assert from 'node:assert'; import * as T from '../src/core/teams.js'; import * as M from '../src/core/match.js'; import * as B from '../src/core/bets.js'; import * as Cup from '../src/core/cup.js';
+const eq = assert.deepEqual, P = ['Bimmy', 'Herk', 'Chalmers', 'Lammy'].map((name, i) => ({ name, team: T.sides(0)[i] }));
+eq([0, 1, 2].map(T.sides), [[0, 0, 1, 1], [0, 1, 0, 1], [0, 1, 1, 0]]);
+{ const f = T.fold(P, [[4, 5, null], [5, 3, 4], [4, 4], [6, 4]]); eq(f.players.map(p => p.name), ['Bimmy and Herk', 'Chalmers and Lammy']); eq(f.cards, [[4, 3, 4], [4, 4, null]]); const m = M.matchPlay(f.cards, 3); eq([m.up, m.thru], [1, 2]); eq(M.headline('match', f.players, f.cards, [4, 4, 4], false), 'Bimmy and Herk are 1 up with 1 to play'); }
+{ const f = T.fold(P, [[4, 3], [5, 3], [4, 4], [6, 4]]); eq(M.headline('stroke', f.players, f.cards, [4, 4], true), 'Bimmy and Herk win by 1 shot'); eq(M.headline('match', f.players, f.cards, [4, 4], true), 'Bimmy and Herk win 1 up'); const s = B.settle(f.cards, T.foldSides(P, [[0, 1], [], [], []]), 5, 2); eq(s.total, [15, -15]); eq(B.debts(s, f.players.map(p => p.name), true), ['Chalmers and Lammy owe Bimmy and Herk $15 each']); eq(B.holeNews(s, 1, f.players.map(p => p.name), 5, true, true), 'Bimmy and Herk take $10 each'); }
+// The scramble: who hits, which ball is used, penalties, holing out, and partners who leave.
+const tee = { x: 0, z: 0 }, sh = (s, left, done) => ({ s, left, done: !!done, ball: { x: s, z: left } }), go = (a, b, x = {}) => T.scramble([{ shots: a, out: x.a }, { shots: b, out: x.b }], tee);
+eq(go([], []).wait, [0, 1]); { const q = go([sh(1, 3)], []); eq([q.wait, q.half, q.strokes], [[1], true, 0]); eq(q.ball, tee); }
+{ const q = go([sh(1, 3)], [sh(1, 2.8)]); eq([q.n, q.from, q.strokes, q.wait], [1, 1, 1, [0, 1]]); eq(q.ball, { x: 1, z: 2.8 }); } eq(go([sh(2, 2.5)], [sh(1, 3.2)]).from, 1, 'a penalty costs a stroke');
+{ const q = go([sh(1, 1.5), sh(2, 0, true)], [sh(1, 3)]); eq([q.done, q.strokes, q.from], [true, 2, 0], 'holed with this shot, so the partner need not hit'); } { const q = go([sh(1, 1.5), sh(3, 0, true)], [sh(1, 3)]); eq([q.done, q.wait], [false, [1]], 'a tap-in leaves the partner a putt'); const w = go([sh(1, 1.5), sh(3, 0, true)], [sh(1, 3), sh(2, 0, true)]); eq([w.done, w.strokes, w.from], [true, 2, 1]); }
+{ const q = go([sh(1, 2)], [], { b: true }); eq([q.n, q.wait, q.strokes], [1, [0], 1], 'a partner who left is not waited for'); eq(go([], [], { a: true, b: true }).wait, []); }
+assert(T.toGo(1, 'green') < T.toGo(8, 'green') && T.toGo(8, 'green') < T.toGo(8, 'bunker') && T.toGo(100, 'fairway') < T.toGo(100, 'deep') && T.toGo(100, 'deep') < T.toGo(230, 'fairway'));
+{ const ids = ['a', 'b', 'c', 'd', 'e'], l = T.fill(ids, ['b'], 3, 'x1'); eq(l, T.fill(ids, ['b'], 3, 'x1')); assert(l.length === 3 && !l.includes('b') && new Set(l).size === 3); }
+{ let c = { ...Cup.newCup({ mix: 'real', size: 'short', n: 2, pairs: true }, ['x', 'y'], []) }; const row = a => a.map((par, i) => ({ id: 'p' + i, name: P[i].name, par, thru: 3 })); c = Cup.award(c, 'x', row([-1, -1, 0, 0]), 3); eq(c.rounds[0].r.map(q => q[2]), [5, 5, 2, 2]); c = Cup.award(c, 'y', row([0, 0, 1, 1]), 3); eq(Cup.news(c), 'Bimmy and Herk win the cup together'); }
+console.log('teams ok');
