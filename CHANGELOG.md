@@ -2,6 +2,36 @@
 
 Each finished build that goes to the website and the shared Claude link gets an entry here.
 
+## v0.12 (soon)
+
+Chaos mode, a shot timer, and much smoother online games.
+
+### New
+- Chaos mode, in online games and pass and play. Everyone holds pranks to play on the others:
+  - Gust: a 30 mph crosswind on their next swing.
+  - Lead ball: their next swing goes a quarter shorter.
+  - Super ball: it bounces like mad.
+  - Stink bomb: their next swing misses by more.
+  - Tiny hole: the hole shrinks for their next putt.
+  - Sea legs: their aim rocks from side to side.
+  - Air horn: it goes off in the middle of their backswing.
+  - Umbrella: stops the next prank played on you.
+- You start with two pranks and get one more every hole, or two after the worst score. Computer golfers play them too.
+- Shot timer for online games: 20, 30, 45 or 60 seconds, picked by the host. When it runs out, the ball is hit for you.
+
+### Better
+- Bimmy and Herk appear about twice as fast the first time you open the game on a phone, and faster still after that.
+- The golf cart ride starts without a freeze, and shows the whole cart above the scorecard.
+- Chat goes under the Talk button, two lines at most, and the Talk panel is much smaller.
+- From above, the hole has a ring round it, and names keep clear of the flag and the hole.
+- Messages during a round with others sit below the wind and the scores.
+- Herk's special has no sound effect any more.
+
+### Fixed
+- The scorecard between holes flickered, because it was rebuilt every time news came in.
+- A tap on Next hole could be lost while the scorecard was being rebuilt.
+- You could be stuck behind somebody who had not finished. You can always go on without them now.
+
 ## v0.11 (24 December 2026, 2:08 am ET)
 
 Women golfers, a practice range, better looking courses, and a game that gets itself unstuck.
