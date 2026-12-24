@@ -2,7 +2,7 @@
 
 Each finished build that goes to the website and the shared Claude link gets an entry here.
 
-## v0.10.1 (24 December 2026)
+## v0.10.1 (24 December 2026, 12:40 am ET)
 
 A quick repair.
 
@@ -13,7 +13,7 @@ A quick repair.
 ### Better
 - Settings shows the size of the screen and of the game when you play from the home screen, to help if it ever looks wrong.
 
-## v0.10 (24 December 2026)
+## v0.10 (24 December 2026, 12:23 am ET)
 
 A desert course at midnight, a season for your crew, and a real edge for every golfer.
 
@@ -46,7 +46,7 @@ A desert course at midnight, a season for your crew, and a real edge for every g
 - Herk's special, and vape breaks before a putt, could happen off screen.
 - The ball's trail did not show on phones and screens with a fast refresh rate.
 
-## v0.9.1 (23 December 2026)
+## v0.9.1 (23 December 2026, 11:18 pm ET)
 
 A quick repair.
 
@@ -54,7 +54,7 @@ A quick repair.
 - The back button on the golfer and golfer editor screens could disappear on iPhones. It now sits outside the scrolling panel, where nothing can cut it off.
 - A weekly score posted just after opening the game could stay on your phone until your next visit. It now goes up as soon as there is a connection.
 
-## v0.9 (23 December 2026)
+## v0.9 (23 December 2026, 11:03 pm ET)
 
 A special for every golfer, a cart ride between holes, and menus that fit a phone.
 
@@ -75,7 +75,7 @@ A special for every golfer, a cart ride between holes, and menus that fit a phon
 - The Next song button in Settings works.
 - On the Claude link, the Start button on the first screen is no longer covered by the sign-in message.
 
-## v0.8 (23 December 2026)
+## v0.8 (23 December 2026, 10:02 pm ET)
 
 Special swings, 2v2 team golf, and a career with a life around it.
 
@@ -101,7 +101,7 @@ Special swings, 2v2 team golf, and a career with a life around it.
 - Short sleeves no longer have a gap at the cuff.
 - Sweaters no longer have a star-shaped crease at the waist.
 
-## v0.7 (23 December 2026)
+## v0.7 (23 December 2026, 8:36 pm ET)
 
 Christmas at the North Pole, contests, bets, replays to share, a haunted mini golf course and weather.
 
@@ -131,7 +131,7 @@ Christmas at the North Pole, contests, bets, replays to share, a haunted mini go
 - Cup night showed first and second for players who were level.
 - A player whose game is out of date now gets told, instead of waiting for the host for ever.
 
-## v0.6 (23 December 2026)
+## v0.6 (23 December 2026, 6:43 pm ET)
 
 Cup nights, three new songs, and better looking golfers.
 
@@ -149,7 +149,7 @@ Cup nights, three new songs, and better looking golfers.
 - Arms could flip round for an instant during some dances.
 - The tables at the end of an online game were squashed on phones.
 
-## v0.5 (23 December 2026)
+## v0.5 (23 December 2026, 5:55 pm ET)
 
 Mini golf. Three courses of nine holes, on your own or with friends.
 
@@ -170,7 +170,7 @@ Mini golf. Three courses of nine holes, on your own or with friends.
 - Rejoining an online game could start the round twice, which could freeze the game after a quick hole.
 - The power mark could be wrong for a putt aimed exactly over the middle of the hole.
 
-## v0.4 (23 December 2026)
+## v0.4 (23 December 2026, 4:57 pm ET)
 
 A big one for playing with friends, plus full offline play, season-long bets in the career, and a lighter, steadier game on phones.
 
@@ -195,7 +195,7 @@ A big one for playing with friends, plus full offline play, season-long bets in 
 - Memory use no longer grows with every hole played.
 - The picture comes back when a phone takes the graphics away from the game.
 
-## v0.3.3 (23 December 2026)
+## v0.3.3 (23 December 2026, 4:01 pm ET)
 
 ### Changed
 - Bill is now Bill Craps, in existing careers too.
@@ -204,12 +204,12 @@ A big one for playing with friends, plus full offline play, season-long bets in 
 - The website now checks for a new version when it opens, when you come back to the main menu and when you choose Online, and loads it by itself. Before, an open or saved copy could stay on the old version and say online play is not available.
 - On the Claude page, the message shown when online play cannot start now points to the website.
 
-## v0.3.2 (23 December 2026)
+## v0.3.2 (23 December 2026, 3:54 pm ET)
 
 ### New
 - Online games on the website, https://benherkert3.github.io/BimmyGolf/, on any phone or computer with no account. The host shares a code or an invite link that opens the join screen with the code filled in. This replaces the Claude page for iPhones on iOS 18, which Claude's artifact pages no longer support.
 
-## v0.3.1 (23 December 2026)
+## v0.3.1 (23 December 2026, 3:40 pm ET)
 
 ### Fixed
 - Joining an online game by code could say "No game found" even though the host was waiting, because both copies of the game used the same player ID.
@@ -217,7 +217,7 @@ A big one for playing with friends, plus full offline play, season-long bets in 
 - The screen stays on during online games where the device allows it, so a sleeping phone does not drop out.
 - When no game is found, the message says whether to check the code or the host's screen.
 
-## v0.3 (23 December 2026)
+## v0.3 (23 December 2026, 11:44 am ET)
 
 Play with friends, 60 courses, a much bigger career, three new golfers and crowds.
 
@@ -249,7 +249,7 @@ Play with friends, 60 courses, a much bigger career, three new golfers and crowd
 - Wrong pars on a few holes.
 - Buy buttons in Equipment were invisible.
 
-## v0.2 (23 December 2026)
+## v0.2 (23 December 2026, 9:28 am ET)
 
 The game is now called BimmyGolf.
 
@@ -280,7 +280,7 @@ The game is now called BimmyGolf.
 - Golfer portraits no longer mix up two golfers when you switch quickly.
 - Music starts with your first tap or key press anywhere, instead of waiting for a button.
 
-## v0.1
+## v0.1 (23 December 2026, 7:35 am ET)
 
 The first shared link, then called Tour Card Golf.
 

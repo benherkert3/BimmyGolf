@@ -32,6 +32,7 @@ export class Play {
     this.w.nearHint = undefined; this.w.pre = null; if (!same) this.w.load(f, o.course.tod || o.tod, this.wind, o.fans || 0, o.holes[this.k] > 15 || h.par === 3 && (o.fans || 0) > .9); audio.wind(o.wind.mph); f.wet = !f.mini && (o.course.tod || o.tod) === 'rain'; this.sim = simFor(f, { wind: this.wind, stimp: o.course.green, cupScale: this.L.cup });
     this.strokes = 0; this.stats = { fw: null, gir: false, putts: 0, drive: 0 }; this.ball = { x: f.teePos.x, y: f.teePos.y, z: f.teePos.z }; this.lastLie = 'tee'; this.w.hidePin = false; this.recs = [];
     this.hud.hole(this); this.o.party?.hole(this); same ? this.endIntro() : this.intro(); /* a contest stays on its hole for every ball */
+    const m = o.mid; if (m && !same) { o.mid = null; this.strokes = m.strokes; this.stats = { ...this.stats, ...m.stats }; this.recs = [...(m.recs || [])]; this.spent += spent(this.recs); this.ball = this.grid({ x: m.x, z: m.z }); this.endIntro(); } // picked up in the middle of a hole
   }
   intro() { // fly from the green back to the tee
     this.state = 'intro'; this.t = 0; this.hud.show(false); this.hud.intro(this); this.w.placeBall({ ...this.ball, y: this.ball.y + .02 }); this.w.golfer.g.visible = false; if (this.pal) this.pal.g.visible = false; const f = this.f, L = f.line, seg = [0]; for (let i = 1; i < L.length; i++) seg.push(seg[i - 1] + Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1]));
@@ -84,11 +85,18 @@ export class Play {
   rip(t) { this.w.golfer.actor?.stopAct?.(); this.w.golfer.fade(.35); this.w.before(t.act, ev => { audio.vape(ev); if (ev === 'roll') this.throw(this.o.party?.up?.kind !== 'cpu'); if (LIT.has(ev)) this.high(true); }, true); if (this.zoom) { this.zoom = 0; this.hud.zoomed(0); } }
   // The haze on screen and in their eyes, until the ball stops.
   high(on) { const g = this.w.golfer; if (this.hazy && this.hazy !== g) this.hazy.high = 0; this.hazy = on ? g : null; const m = move(g.look); g.high = on ? m.eyes : 0; this.w.haze(on ? 1 : 0, m.tint); }
+  // Whatever was going on, get the ball to rest and the round moving again.
+  recover() {
+    this.due = this.sink = this.tapped = null; const b = this.b, open = this.rec && this.rec.flags & Shot.OPEN && this.recs?.at(-1) === this.rec, ok = p => p && Number.isFinite(p.x) && Number.isFinite(p.z); this.contact = null; this.hud.skip(null); this.hud.swinging(false);
+    if (this.viewing) { const v = this.viewing; this.viewing = null; this.state = 'wait'; return v(); }
+    if (['fly', 'settle', 'wait'].includes(this.state) && open) { let n = 0; try { while ((b.state === 'fly' || b.state === 'roll') && n++ < 24000) { this.sim.step(b); if (!ok(b)) break; if (this.f.inBounds(b.x, b.z) && !this.f.isWater(b.x, b.z)) this.dry = { x: b.x, z: b.z }; } } catch { b.x = NaN; } if (!ok(b)) Object.assign(b, ok(this.dry) ? this.dry : this.from, { state: 'rest' }); if (b.state === 'fly' || b.state === 'roll') b.state = 'rest'; b.y = b.state === 'holed' ? b.y : this.f.height(b.x, b.z); this.state = 'settle'; return this.settle(); }
+    if (!ok(this.ball)) this.ball = ok(this.from) ? { ...this.from } : { ...this.f.teePos }; if (this.state === 'intro') return this.endIntro(); this.state = 'wait'; this.upNext();
+  }
   // ---- preparing a shot
   setup() {
     this.sink = this.tapped = null; this.closing = false; this.hud.skip(null); this.lit = false; this.high(false); this.w.trailTint(); const f = this.f, b = this.ball; this.state = 'aim'; this.sim.cup = CUP * this.L.cup; this.sim.fx = null; this.speed = 1; this.zoom = 0; this.ca = undefined; this.hud.zoomed(0); b.y = f.height(b.x, b.z); this.lie = f.mini ? 'green' : this.strokes === 0 ? 'tee' : f.surface(b.x, b.z); if (this.lie === 'ob' || this.lie === 'water') this.lie = 'rough'; this.dist = Math.hypot(f.pin.x - b.x, f.pin.z - b.z); this.yd = this.dist * YD; this.dh = f.pin.y - b.y;
     this.club = suggestClub(this.yd + this.dh * 1.1, this.lie, this.attr, this.lie === 'green'); this.shot = 'full'; this.shape = 0; this.loft = 0; if (this.club.id !== 'P' && this.yd < 45 && (this.club = clubById(this.lie === 'bunker' ? 'SW' : 'LW'))) this.shot = this.yd < 26 && this.lie !== 'bunker' ? 'chip' : 'full';
-    this.autoAim(); this.w.trailClear(); this.w.placeBall({ ...b, y: b.y + .0213 }); this.w.plantGrass(b); this.w.grid(f.mini || this.lie === 'green' || (this.yd < 30 && this.club.id === 'P') ? 1 : this.yd < 60 ? .55 : 0); this.w.nearHint = undefined; this.w.focus = null; this.w.pre = null; this.prelude(); this.refresh(true); this.w.snap(); this.hud.show(true); this.hud.shot(this); if (this.w.golfer.linger && this.o.party?.up?.kind !== 'cpu') this.hud.toast('The smoke is still helping');
+    this.autoAim(); this.w.trailClear(); this.w.placeBall({ ...b, y: b.y + .0213 }); this.w.plantGrass(b); this.w.grid(f.mini || this.lie === 'green' || (this.yd < 30 && this.club.id === 'P') ? 1 : this.yd < 60 ? .55 : 0); this.w.nearHint = undefined; this.w.focus = null; this.w.pre = null; this.prelude(); this.refresh(true); this.w.snap(); this.hud.show(true); this.hud.shot(this); if (this.w.golfer.linger && this.o.party?.up?.kind !== 'cpu') this.hud.toast('The smoke is still helping'); if (!this.o.party) this.o.saved?.(this.strokes ? { strokes: this.strokes, x: b.x, z: b.z, stats: { ...this.stats }, recs: [...this.recs] } : null);
   }
   // Bimmy, Herk, Jason and Necco sometimes take a vape break first: likelier after a gap or a bad shot, never twice in a row.
   prelude() {
