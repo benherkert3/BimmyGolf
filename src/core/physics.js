@@ -30,10 +30,11 @@ export function speedFor(carry, la, rpmAt) { // invert carryFlat
 
 export class Sim {
   constructor(field, { wind = null, stimp = 10, firm = 1, cupScale = 1, random = Math.random } = {}) {
+    const wet = !!field?.wet; if (wet) { stimp *= .85; firm *= .78; } this.drag = wet ? 1.22 : 1; // rain: slower greens, softer bounces, less run
     Object.assign(this, { f: field, wind, firm, random }); this.cup = CUP * cupScale;
     this.greenMu = 1.83 ** 2 / (2 * stimp * .3048) / G;
   }
-  mu(s) { return s === 'green' ? this.greenMu : s === 'fringe' ? this.greenMu * 1.9 : SURF[s].mu; }
+  mu(s) { return s === 'green' ? this.greenMu : s === 'fringe' ? this.greenMu * 1.9 : SURF[s].mu * this.drag; }
   // Advance one step. Returns an event name when something notable happens.
   step(b) {
     b.t += DT; const f = this.f; let ev = null;

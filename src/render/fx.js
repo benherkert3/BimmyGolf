@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { shared } from './noise.js';
 import { GROUND } from './palette.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), R = (a = 1, b) => b === undefined ? (Math.random() - .5) * 2 * a : a + Math.random() * (b - a), col = c => new THREE.Color(c);
-const SMOKE = 0, GRAIN = 1, BLADE = 2, DROP = 3;
+const DEW = new THREE.Color('#cfdde6'), SMOKE = 0, GRAIN = 1, BLADE = 2, DROP = 3;
 const WA = new THREE.Vector3(), WB = new THREE.Vector3();
 export class Fx {
   constructor(scene, q) {
@@ -44,6 +44,7 @@ export class Fx {
     const lng = surf === 'rough' || surf === 'deep' || surf === 'semi', c = surf === 'deep' ? G.deep : lng ? G.rough : G.fair; for (let i = 0; i < n(lng ? 54 : 24); i++) this.add(BLADE, b.x + R(.06), y + .01, b.z + R(.06), R(1.5) * k, R(.8, 3) * k, R(1.5) * k, this.tint(c, .3).multiplyScalar(1.1), lng ? R(.035, .09) : R(.016, .034), R(.6, 1.4), { drag: 2.2, spin: R(12), g: 7 });
     if (surf !== 'rough' && surf !== 'deep' && v > 12) { for (let i = 0; i < n(12); i++) this.add(GRAIN, b.x, y, b.z, R(1.1), R(.7, 2), R(1.1), this.tint(col('#5a4329')), R(.005, .011), R(.5, .9)); this.mark(b.x, b.z, surf === 'green' ? .026 : .035, surf === 'green' ? .020 : .026, aim, G.fair.clone().multiplyScalar(.45)); }
   }
+  patter(x, y, z) { for (let k = 0; k < 3; k++) this.add(DROP, x, y + .01, z, R(.5), R(.7, 1.5), R(.5), DEW, R(.006, .012), R(.12, .24), { a: .55 }); this.live = Math.max(this.live, .4); }
   splash(b, v = 20) {
     const k = Math.min(1.3, .45 + v / 40), w = col('#dfeef2'), y = (this.f.waterY?.(b.x, b.z) ?? b.y) + .02; for (let i = 0; i < 190 * this.q * k; i++) { const a = Math.random() * 6.28, sp = R(.4, 2.1) * k, u = Math.random() < .35 ? R(4, 7.4) : R(1.5, 4.6); this.add(DROP, b.x + Math.cos(a) * .06, y, b.z + Math.sin(a) * .06, Math.cos(a) * sp * (u > 4 ? .35 : 1), u * k, Math.sin(a) * sp * (u > 4 ? .35 : 1), w, R(.018, .055), R(.8, 1.6), { drag: .35, a: .85 }); }
     for (let i = 0; i < 20 * this.q; i++) this.add(SMOKE, b.x + R(.15), y + .1, b.z + R(.15), R(.8), R(.6, 2.8) * k, R(.8), w, R(.25, .55), R(.6, 1.2), { a: .26, grow: 1.4, drag: 1.6, g: 2.5 }); this.rings.forEach((r, i) => { r.visible = true; r.position.set(b.x, y + .015, b.z); r.userData.t = -i * .26; r.scale.setScalar(.01); }); this.live = 2;

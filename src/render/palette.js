@@ -21,5 +21,7 @@ export const LIGHT = {
   evening:  { el: 19, az: 255, sun: '#ffbd78', si: 4.7, sky: '#a5b6e2', gnd: '#73664a', hi: 2.15, top: '#3b69b0', hor: '#f0d6b8', fog: .00046, cloud: .38 },
   night:    { el: 42, az: 205, sun: '#c4cdff', si: 2.3, sky: '#9aa2ea', gnd: '#8d6796', hi: 3, top: '#0a1033', hor: '#3a2c6e', fog: .0011, cloud: 0, stars: 1 },
   haunted:  { el: 34, az: 200, sun: '#c9e0ff', si: 2.1, sky: '#8f9fd0', gnd: '#5f5a78', hi: 2.7, top: '#060a1a', hor: '#2f3550', fog: .0065, cloud: .25, stars: 1 },
+  rain:     { el: 44, az: 190, sun: '#dfe6ec', si: .55, sky: '#b4c0cc', gnd: '#5f6656', hi: 2.35, top: '#566472', hor: '#98a4ae', fog: .0016, cloud: 1 },
+  fog:      { el: 40, az: 130, sun: '#fff4e2', si: .9, sky: '#d6dde2', gnd: '#83877a', hi: 2.7, top: '#aebac4', hor: '#ccd3d6', fog: .0068, cloud: .85 },
   overcast: { el: 48, az: 190, sun: '#f1f1ee', si: 1.15, sky: '#cdd6de', gnd: '#767a66', hi: 2.75, top: '#8496a8', hor: '#cfd6d9', fog: .00070, cloud: .95 },
 };

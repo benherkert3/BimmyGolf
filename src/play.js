@@ -24,7 +24,7 @@ export class Play {
     this.due = this.sink = null; this.hud.skip(null);
     const o = this.o, same = o.contest && this.f && this.h === o.course.holes[o.holes[this.k]] && this.k > (o.from || 0), h = this.h = o.course.holes[o.holes[this.k]], f = this.f = same ? this.f : fieldFor(o.course, h, o.seed || 'x'); this.pred = null;
     const a = o.wind.angle - f.heading, s = o.wind.mph * .447; this.wind = { x: Math.sin(a) * s, z: -Math.cos(a) * s, mph: o.wind.mph };
-    this.w.nearHint = undefined; this.w.pre = null; if (!same) this.w.load(f, o.course.tod || o.tod, this.wind, o.fans || 0, o.holes[this.k] > 15 || h.par === 3 && (o.fans || 0) > .9); audio.wind(o.wind.mph); this.sim = simFor(f, { wind: this.wind, stimp: o.course.green, cupScale: this.L.cup });
+    this.w.nearHint = undefined; this.w.pre = null; if (!same) this.w.load(f, o.course.tod || o.tod, this.wind, o.fans || 0, o.holes[this.k] > 15 || h.par === 3 && (o.fans || 0) > .9); audio.wind(o.wind.mph); f.wet = !f.mini && o.tod === 'rain'; this.sim = simFor(f, { wind: this.wind, stimp: o.course.green, cupScale: this.L.cup });
     this.strokes = 0; this.stats = { fw: null, gir: false, putts: 0, drive: 0 }; this.ball = { x: f.teePos.x, y: f.teePos.y, z: f.teePos.z }; this.lastLie = 'tee'; this.w.hidePin = false; this.recs = [];
     this.hud.hole(this); this.o.party?.hole(this); same ? this.endIntro() : this.intro(); /* a contest stays on its hole for every ball */
   }

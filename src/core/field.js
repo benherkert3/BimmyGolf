@@ -135,7 +135,7 @@ export class Field {
       return { a, b, c, d, cx, cz, h: s / n + .12, gx, gz, bumps };
     });
     const tees = [...this.localPolys('tee'), ...(this.made ? [this.made] : [])].map(t => { const [a, b, c, d] = bbox(t.rings[0]); return { a, b, c, d, h: this.natural((a + b) / 2, (c + d) / 2) + .15 }; });
-    this.greens = greens;
+    this.greens = greens; const home = tees.find(q => 0 > q.a - 1 && 0 < q.b + 1 && 0 > q.c - 1 && 0 < q.d + 1)?.h ?? this.natural(0, 0), pad = this.sea !== undefined && home < this.sea + 1.6 ? this.sea + 1.6 : home;
     const nx = this.nx + 1, nz = this.nz + 1, H = this.H = new Float32Array(nx * nz), pot = this.course.pot ? 1.5 : .8, sea = this.sea ?? -1e9;
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const x = this.x0 + i * CELL, z = this.z0 + j * CELL; let h = this.natural(x, z);
@@ -146,6 +146,10 @@ export class Field {
         if (bg) { let y = bg.h + bg.gx * (x - bg.cx) + bg.gz * (z - bg.cz); for (const [bx, bz, s, amp] of bg.bumps) y += amp * Math.exp(-((x - bx) ** 2 + (z - bz) ** 2) / (s * s)); h = lerp(h, y, smooth(-9, -.5, g) * (g > -.5 ? 1 : 1 - smooth(0, 1.5, w))); } }
       else if (t > -4) for (const q of tees) if (x > q.a - 5 && x < q.b + 5 && z > q.c - 5 && z < q.d + 5) { h = lerp(h, q.h, smooth(-4, -.3, t)); break; }
       if (b > -2) h += -pot * smooth(.1, 2.6, b) + .14 * smooth(-2, -.2, b) * (1 - smooth(-.2, .6, b));
+      // The survey puts a few seaside tees and fairways almost at the waterline. Lift what is played on clear of the waves.
+      if (h < sea + 1.6 && w < 0) { const p = Math.max(this.dist('fairway', x, z), g, t); if (p > -8) h = lerp(h, sea + 1.6 + (h - sea - 1.6) * .2, smooth(-8, -1, p)); }
+      // A tee cut into a bank keeps level ground around it, so nobody stands with a wall of grass at their back.
+      { const d = Math.hypot(x, z); if (d < 24 && g < -9 && b < -2 && w < -11) h = Math.min(h, pad + .15 + Math.max(0, d - 6.5) * .4); }
       H[j * nx + i] = h;
     }
   }

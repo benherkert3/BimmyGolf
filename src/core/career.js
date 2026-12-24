@@ -121,7 +121,7 @@ const d18 = e => DIFF[e.course] + (e.major ? .8 : 0);
 export const simSkill = c => { const s = skillOf(attrs(c)); return c.form === null ? s : s * .45 + c.form * .55; };
 export function startRound(c) {
   const e = c.event, r = rng(c.seed + c.season * 977 + c.week * 61 + e.round * 7 + e.name), idx = [...Array(18).keys()];
-  e.seed = c.season + '-' + c.week + '-' + e.round; e.block = blockFor(c.holes, e.format ? e.rounds - 1 : e.round, e.rounds, r); e.tod = r.pick(['morning', 'midday', 'midday', 'evening', 'overcast']); e.windK = r.range(.45, 1.35); e.windA = r() * 6.283;
+  e.seed = c.season + '-' + c.week + '-' + e.round; e.block = blockFor(c.holes, e.format ? e.rounds - 1 : e.round, e.rounds, r); e.tod = r.pick(['morning', 'midday', 'midday', 'evening', 'overcast']); { const s = rng(e.seed + '-sky')(); if (s < .1) e.tod = 'rain'; else if (s < .16) e.tod = 'fog'; } e.windK = r.range(.45, 1.35); e.windA = r() * 6.283;
   for (const p of e.players) { if (p.out) { p.cur = []; continue; } const s = p.me ? simSkill(c) : p.skill + SHIFT[c.difficulty], day = r.gauss() * .3; p.cur = e.format && !p.me && p.name !== foe(e) ? [] : idx.map(i => p.me && e.block.includes(i) ? null : p.me ? simHole(r, s + .8, d18(e), e.par[i], e.hcp[i], .4) : simHole(r, s + day, d18(e), e.par[i], e.hcp[i])); }
   if (e.format) { const me = e.players.find(p => p.me), op = e.players.find(p => p.name === foe(e)), n = e.block[0]; for (let k = 0; k < 60 && Math.abs(duel(e, n).up) > Math.min(2, 18 - n - 1); k++) for (let i = 0; i < n; i++) { me.cur[i] = simHole(r, simSkill(c) + .8, d18(e), e.par[i], e.hcp[i], .4); op.cur[i] = simHole(r, op.skill, d18(e), e.par[i], e.hcp[i]); } } // a match always reaches you alive
 }
