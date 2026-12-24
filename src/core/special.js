@@ -14,10 +14,23 @@ export const MOVES = {
   bill: { act: 'dice', ask: 'Roll the dice', on: 'Rolling', did: 'rolled the dice', far: 1, true: 1, dice: true, best: 'any', eyes: 0, trail: '#ff5a5a', tint: ['#e6404030', '#1d6b435c'], say: '', about: 'Seven or eleven is the swing of his life. Two, three or twelve is craps. Doubles are the hard way: dead straight, and the hole gets bigger. Anything else still helps.' },
   rahimi: { act: 'smooth', ask: 'Stay smooth', on: 'Smooth', did: 'is feeling smooth', far: 1.05, true: .33, spin: 1.7, high: 4, best: 'green', eyes: 0, trail: '#ff9fcf', tint: ['#ff9fcf34', '#8a5cff54'], say: 'Smooth: the ball stops where it lands', about: 'Fixes the jacket, drops it by the flag. The ball lands soft and stops.' },
 };
-export const move = look => Object.hasOwn(MOVES, look?.id) ? MOVES[look.id] : MOVES.bimmy;
+// Everyone else borrows one of the nine, and the words suit anybody.
+const SHARED = {
+  bimmy: 'A rip far too big, a coughing fit, a long look at your own hand. Then golf makes sense: the ball floats straight through trees, 10% further and much straighter.',
+  herk: 'A big rip, a check of the pulse, sheeeeesh. The hole gets a quarter wider and the whole putting line shows. Made for the greens.',
+  hoeger: 'A big rip, then a finger in the wind. A line on the ground shows exactly where the ball will stop, and the aim allows for the wind.',
+  swet: 'One deep breath. Sand, rough and slopes stop mattering for a swing.',
+  chalmers: 'A longneck, gone in one. The next swing goes 26% further, not always where you meant. If it finds water, it skips across like a flat stone.',
+  lamson: 'Flex, chest, roar. The next swing goes 17% further in the air, then the ball lands hot and keeps running.',
+  necco: 'A rip nobody else enjoys. 7% further and straighter, the smoke still helps the swing after that, and every rival’s next swing goes wide more.',
+  bill: 'Seven or eleven is the swing of a lifetime. Two, three or twelve is craps. Doubles are the hard way: dead straight, and the hole gets bigger. Anything else still helps.',
+  rahimi: 'Fix the collar, drop it by the flag. The ball lands soft and stops.' }, LENT = Object.fromEntries(Object.entries(SHARED).map(([k, about]) => [k, { ...MOVES[k], about }]));
+export const moveId = look => Object.hasOwn(MOVES, look?.id) ? look.id : Object.hasOwn(MOVES, look?.sp) ? look.sp : 'bimmy';
+export const move = look => Object.hasOwn(MOVES, look?.id) ? MOVES[look.id] : LENT[moveId(look)];
+export const lent = Object.entries(LENT);
 export const STINK = 1.6; // how much wider a swing goes inside somebody else's cloud
 export const roll = (r = Math.random) => [1 + Math.floor(r() * 6), 1 + Math.floor(r() * 6)];
-export function rolled([a, b]) { const n = a + b; return n === 7 || n === 11 ? { far: 1.22, true: .12, say: `${n}! The swing of his life` } : n < 4 || n === 12 ? { far: 1, true: 1.4, say: `${n}. Craps` } : a === b ? { far: 1.08, true: .2, cup: 1.25, say: `${n}! The hard way: bigger hole` } : { far: 1.11, true: .45, say: `${n}. That will do` }; }
+export function rolled([a, b]) { const n = a + b; return n === 7 || n === 11 ? { far: 1.22, true: .12, say: `${n}! The swing of a lifetime` } : n < 4 || n === 12 ? { far: 1, true: 1.4, say: `${n}. Craps` } : a === b ? { far: 1.08, true: .2, cup: 1.25, say: `${n}! The hard way: bigger hole` } : { far: 1.11, true: .45, say: `${n}. That will do` }; }
 // One for every three holes, and always at least one.
 export const allowance = holes => holes > 0 ? Math.max(1, Math.floor(holes / 3)) : 0;
 export const spent = recs => (recs || []).reduce((n, r) => n + (r.flags & SPECIAL ? 1 : 0), 0);

@@ -4,7 +4,6 @@ let ctx, master, amb, bus, out; export const audio = {
   on: true, vol: 70, mvol: 70, music: new Music(),
   // Volumes run 0 to 100; 70 is the normal mix.
   gain() { return this.on ? .7 * Math.pow(this.vol / 70, 1.5) : 0; }, mgain() { return .8 * Math.pow(this.mvol / 70, 1.5); },
-  duck(on) { if (bus) bus.gain.setTargetAtTime(this.mgain() * (on ? .45 : 1), ctx.currentTime, on ? .12 : .5); }, // the music steps back while somebody talks
   volume(k, v) { if (k === 'music') { this.mvol = v; if (bus) bus.gain.setTargetAtTime(this.mgain(), ctx.currentTime, .04); } else { this.vol = v; if (master) master.gain.setTargetAtTime(this.gain(), ctx.currentTime, .04); } },
   unlock() { if (ctx) { if (ctx.state !== 'running' && !document.hidden) ctx.resume().catch(() => { }); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ctx = new A(); master = ctx.createGain(); master.gain.value = this.gain(); const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 4; lim.ratio.value = 14; lim.attack.value = .002; lim.release.value = .12; lim.connect(ctx.destination); out = lim; master.connect(lim); bus = ctx.createGain(); bus.gain.value = this.mgain(); bus.connect(lim); this.ambient(); this.music.start(ctx, bus); },
   // A copy of everything being heard, for replays.

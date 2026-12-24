@@ -8,7 +8,7 @@ import { audio } from './audio.js';
 import * as Shot from './core/shots.js';
 import { rng } from './core/rng.js';
 import * as Con from './core/contest.js';
-import * as Calls from './core/calls.js'; import { voice } from './voice.js';
+import * as Calls from './core/calls.js';
 import { SPECIAL, STINK, allowance, spent, move, roll, rolled } from './core/special.js'; import { lasts } from './render/actor.js';
 import { Actor, DANCES } from './render/actor.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), HALF = () => .5;
@@ -24,7 +24,7 @@ export class Play {
   constructor(world, hud) { this.w = world; this.hud = hud; this.state = 'idle'; this.speed = 1; this.bind(); }
   // o: { course, holes: [index], attr, level, wind: {mph, angle}, tod, seed, stimp, practice, onHole(i, strokes, stats), onDone() }
   start(o) { this.w.lens(true); this.o = o; this.viewing = null; this.run = (this.run || 0) + 1; this.since = undefined; this.sour = false; if (this.pal) { this.w.leave(this.pal); this.pal = null; } if (o.pal) { this.pal = this.w.join(o.pal, Math.random() < .5 ? 'cane' : 'pocket', { light: true }); this.pal.g.visible = false; } this.L = LEVELS[o.level]; this.k = o.from || 0; this.spent = (o.card0 || []).reduce((n, h) => n + spent(h.recs), 0); this.lit = false; this.w.golfer.linger = null; this.hole(); }
-  stop() { voice.hush(); this.due = this.sink = this.tapped = null; this.hud.skip(null); this.high(false); this.state = 'idle'; this.viewing = null; this.run = (this.run || 0) + 1; this.o?.party?.end(); this.w.setAim(null); this.w.setLine(null); this.w.pre = null; if (this.pal) { this.w.leave(this.pal); this.pal = null; } this.hud.show(false); }
+  stop() { this.due = this.sink = this.tapped = null; this.hud.skip(null); this.high(false); this.state = 'idle'; this.viewing = null; this.run = (this.run || 0) + 1; this.o?.party?.end(); this.w.setAim(null); this.w.setLine(null); this.w.pre = null; if (this.pal) { this.w.leave(this.pal); this.pal = null; } this.hud.show(false); }
   hole() {
     this.due = this.sink = null; this.hud.skip(null);
     const o = this.o, same = o.contest && this.f && this.h === o.course.holes[o.holes[this.k]] && this.k > (o.from || 0), h = this.h = o.course.holes[o.holes[this.k]], f = this.f = same ? this.f : fieldFor(o.course, h, o.seed || 'x'); this.pred = null;
@@ -77,7 +77,7 @@ export class Play {
   get specials() { const o = this.o; return !o || o.contest || this.f?.mini ? 0 : Math.max(0, allowance(o.holes.length + (o.card0?.length || 0)) - (this.spent || 0) - (this.lit ? 1 : 0)); }
   // Their own ritual, and the next swing is the good one. It only counts as used once the ball is hit.
   special(bot) {
-    if (this.lit || !this.specials || this.state !== 'aim' || this.viewing) return; const t = move(this.w.golfer.look); this.lit = { ...t, wait: !!t.dice }; if (t.cup) this.sim.cup = CUP * this.L.cup * t.cup; if (bot && this.quick) { this.throw(); this.high(true); } else { this.rip(t); if (this.calls) { const n = this.w.golfer.look?.name || ''; clearTimeout(this.rite); this.rite = setTimeout(() => this.lit && this.state === 'aim' && voice.ritual(t.act, n.length > 12 ? n.split(' ')[0] : n), 1400); } } if (!bot && t.say) this.hud.toast(t.say); this.refresh(true); this.hud.shot(this);
+    if (this.lit || !this.specials || this.state !== 'aim' || this.viewing) return; const t = move(this.w.golfer.look); this.lit = { ...t, wait: !!t.dice }; if (t.cup) this.sim.cup = CUP * this.L.cup * t.cup; if (bot && this.quick) { this.throw(); this.high(true); } else { this.rip(t); } if (!bot && t.say) this.hud.toast(t.say); this.refresh(true); this.hud.shot(this);
   }
   // Bill's dice: what comes up decides the swing.
   throw(tell) { if (!this.lit?.wait) return; const r = rolled(roll()); this.lit = { ...this.lit, ...r, wait: false, on: r.say.split(/[.!]/)[0] + ' rolled' }; if (r.cup) this.sim.cup = CUP * this.L.cup * r.cup; if (tell) this.hud.toast(r.say); this.refresh(true); this.hud.shot(this); }
@@ -161,7 +161,7 @@ export class Play {
     addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.target.closest?.('button,input,textarea') && this.skip()) return e.preventDefault(); if (this.state !== 'aim' || e.target.closest?.('input')) return; const k = e.key, s = this.putting ? .004 : .012; if (k === 'b' || k === 'B') this.special(); else if (k === 'ArrowLeft') this.turn(-s); else if (k === 'ArrowRight') this.turn(s); else if (k === 'ArrowUp') this.setClub(-1); else if (k === 'ArrowDown') this.setClub(1); else if (k === '-' || k === '_') this.setZoom((this.zoom || 0) + .25); else if (k === '=' || k === '+') this.setZoom((this.zoom || 0) - .25); else return; e.preventDefault(); });
     c.addEventListener('wheel', e => { if (this.state === 'aim') this.setZoom((this.zoom || 0) + clamp(e.deltaY, -120, 120) * .0016); }, { passive: true });
   }
-  swingStart() { voice.hush(); this.marked = false; if (this.dirty) { this.dirty = false; clearTimeout(this.rt); this.refresh(true); } this.state = 'swing'; this.w.stepUp(.2); if (this.zoom) { this.zoom = 0; this.camAddress(); this.w.wk = 11; this.hud.zoomed(0); } this.hud.swinging(true); }
+  swingStart() { this.marked = false; if (this.dirty) { this.dirty = false; clearTimeout(this.rt); this.refresh(true); } this.state = 'swing'; this.w.stepUp(.2); if (this.zoom) { this.zoom = 0; this.camAddress(); this.w.wk = 11; this.hud.zoomed(0); } this.hud.swinging(true); }
   swingCancel(msg) { this.state = 'aim'; this.w.golfer.swingTo(0); this.hud.swinging(false); this.hud.swing(this, null); if (msg) this.hud.toast(msg); }
   hit(sw) {
     this.throw(true); const o = this.opts(), b = this.ball; this.from = { x: b.x, y: b.y, z: b.z, lie: this.lie }; this.dry = { x: b.x, z: b.z }; this.b = Shot.snap(makeShot({ x: b.x, y: b.y, z: b.z }, sw, o)); this.sw = sw; this.strokes++; if (this.f.mini) this.hold = this.w.golfer.strike(sw.power, true); { const seed = this.f.mini ? stamp(this.f.clock + this.hold) : Math.floor(Math.random() * 65536); /* on mini golf this is where the obstacles are when the ball leaves */ this.sim.phase?.(seed); this.sim.random = rng(seed); this.rec = { seed, club: this.club.id, lie: this.lie, power: clamp(sw.power, 0, 1.1), cup: this.L.cup * (this.lit?.cup || 1), v: { ...this.b }, next: null, strokes: this.strokes, flags: Shot.OPEN | (this.lit ? SPECIAL : 0) }; this.recs.push(this.rec); this.sim.fx = this.lit || null; this.w.golfer.linger = null; if (this.lit) { this.w.trailTint(this.lit.trail); this.spent++; this.high(true); this.w.golfer.linger = this.lit.linger || null; this.lit = false; } this.stunk = this.w.golfer.stunk = false; this.o.party?.launched(this.rec); } if (this.putting) this.stats.putts++;
@@ -227,7 +227,7 @@ export class Play {
   // A caption for anything worth talking about, for the player and for anyone watching.
   comment() {
     if (!this.calls || this.filming || this.o.contest && this.b.state !== 'holed') return; const b = this.b, f = this.f, p = f.pin, q = this.from, look = this.w.golfer.look?.name || '', left = Math.hypot(b.x - p.x, b.z - p.z), end = b.state === 'holed' ? 'hole' : b.state === 'water' ? 'water' : f.mini ? f.on(b.x, b.z) ? 'green' : 'ob' : f.surface(b.x, b.z);
-    const s = { mini: !!f.mini, strokes: this.viewing ? this.rec2.strokes : this.strokes, par: this.h.par, putt: this.putting, from: Math.hypot(q.x - p.x, q.z - p.z), lie: this.lie, left, yards: Math.hypot(b.x - q.x, b.z - q.z) * YD, end, lip: this.rimmed && end !== 'hole', name: look.length > 12 ? look.split(' ')[0] : look }, t = Calls.line(s, this.said ??= []); if (t) { this.hud.call(t); voice.shot(t, Calls.sort(s), s.name); }
+    const s = { mini: !!f.mini, strokes: this.viewing ? this.rec2.strokes : this.strokes, par: this.h.par, putt: this.putting, from: Math.hypot(q.x - p.x, q.z - p.z), lie: this.lie, left, yards: Math.hypot(b.x - q.x, b.z - q.z) * YD, end, lip: this.rimmed && end !== 'hole', name: look.length > 12 ? look.split(' ')[0] : look }, t = Calls.line(s, this.said ??= []); if (t) this.hud.call(t);
   }
   settle() {
     if (this.state !== 'settle') return; this.high(false); this.comment(); this.rimmed = false; if (this.viewing) { const v = this.viewing; this.viewing = null; this.state = 'wait'; return this.rec2.flags & Shot.TAPIN && this.b.state !== 'holed' ? this.tap(this.b, v) : v(); }
