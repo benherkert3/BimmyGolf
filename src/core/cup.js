@@ -18,6 +18,8 @@ export function standings(cup) {
 }
 const and = l => l.length > 2 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l.join(' and ');
 export function news(cup) { const t = standings(cup); if (!t.length) return 'Cup night'; const top = t.filter(r => r.pos === 1), who = and(top.map(r => r.name)); if (over(cup)) return top.length > 1 ? `${who} ${cup.pairs && top.length === 2 ? 'win the cup together' : 'share the cup'}` : `${who} wins the cup`; const d = t[0].pts - (t[1]?.pts ?? 0); return t.length > 1 && !d ? `${and(t.filter(r => r.pts === t[0].pts).map(r => r.name))} are level at the top` : `${t[0].name} leads by ${d} point${d === 1 ? '' : 's'}`; }
+// Level on points but not level: say what settled it.
+export function why(cup) { if (!over(cup)) return ''; const t = standings(cup), a = t[0], b = t.find(r => r.pos > 1); if (!a || !b || a.pts !== b.pts) return ''; return `Level on points, decided by ${a.wins !== b.wins ? 'rounds won' : a.played !== b.played ? 'rounds played' : 'total score'}.`; }
 // What another player sends is checked before use.
 export function cleanCup(c, idx, name) {
   if (!c || typeof c !== 'object' || !Array.isArray(c.courses) || !Array.isArray(c.rounds)) return null; const has = k => typeof k === 'string' && Object.hasOwn(idx, k), courses = c.courses.slice(0, 5); if (!courses.length || !courses.every(has) || c.rounds.length > courses.length) return null; const num = (v, a, b) => Number.isInteger(v) ? Math.min(b, Math.max(a, v)) : 0;

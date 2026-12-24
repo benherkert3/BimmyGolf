@@ -133,4 +133,6 @@ export class MiniSim extends Sim {
 }
 export const reach = (f, d) => clamp(d * 2.2 + 3, 6, f.hole.max ?? 18); // the longest putt on offer from this far away
 // The power mark: the pace that finishes nearest the hole along the chosen line, as if nothing on the course were moving. run(power) gives where the ball ends up.
+// Things that move: when to putt, and how hard. A few moments are tried in the head and the best is waited for. run(wait, power) gives where the ball ends.
+export function moment(f, power, tries, run, r = Math.random) { const v = p => p.state === 'holed' ? -1 : p.state === 'water' || !f.on(p.x, p.z) ? 50 : f.left(p.x, p.z); let best = null; for (let i = 0; i < tries; i++) { const t = (i + r()) * 5 / tries, m = Math.min(1, power * (i % 3 === 2 ? 1.2 : 1)), s = v(run(t, m * .97)) + v(run(t, m * 1.03)) + t * .02; if (!best || s < best.s) best = { s, t, m }; if (s < -1.8) break; } return best; }
 export function pace(f, run) { let best = null; for (let i = 0; i < 13; i++) { const m = .08 + i * .075, p = run(m), v = p.state === 'holed' ? -1 : p.state === 'water' || !f.on(p.x, p.z) ? 50 : f.left(p.x, p.z); if (!best || v < best.v - .02) best = { v, m }; if (v < 0) break; } return best.m; }

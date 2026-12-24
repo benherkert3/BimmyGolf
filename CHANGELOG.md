@@ -2,6 +2,32 @@
 
 Each finished build that goes to the website and the shared Claude link gets an entry here.
 
+## v0.8 (23 December 2026)
+
+Special swings, 2v2 team golf, and a career with a life around it.
+
+### New
+- Special swings: press "Get bimmied" and your golfer takes an enormous rip of the dab pen. The next swing goes 12% further and much straighter, with a haze on screen until the ball stops. You get one for every three holes: 6 in a full round, 3 over nine. Chalmers chugs a beer instead. Computer golfers use them too, and friends online see it happen. Not in mini golf or the contests.
+- 2v2 team golf: best ball or scramble, as a match or on total strokes, on one device or online. Computer golfers fill empty places.
+- Career, people: hire one of eight caddies, plus a coach, a physio, a mind coach and an agent. They cost wages, and caddies get better the longer you trust them.
+- Career, stories: 58 stories with choices that matter, featuring the crew, your rival, sponsors and a few bad ideas.
+- Career, you: levels with 25 perks to choose from, confidence, injuries, a game plan for each round, evenings between rounds, dares, and a dream to chase.
+- Career, money: sponsors who want something in return and can be haggled with, money games, and eleven things to buy, up to a course of your own.
+- Career, events: special weeks such as the Crew Open, the World Games and the North Pole.
+- Career, the end: titles and a legacy, retirement, a hall of legends, and an old golfer who can coach your next one.
+- New reactions: tipping the cap, taking a bow and dusting off a shoulder.
+- Tees have markers, a sign with the hole on it and a golf bag.
+
+### Better
+- Shoulders and sleeves keep their shape when arms go up, on every outfit.
+- Spectators have proper shoulders, hands, long hair and sunglasses. Some fold their arms or hold up a phone.
+- Computer golfers wait for the gap at windmills, gates and other moving obstacles in mini golf, instead of putting straight into them.
+- When a cup night ends level on points, the result says what decided it.
+
+### Fixed
+- Short sleeves no longer have a gap at the cuff.
+- Sweaters no longer have a star-shaped crease at the waist.
+
 ## v0.7 (23 December 2026)
 
 Christmas at the North Pole, contests, bets, replays to share, a haunted mini golf course and weather.

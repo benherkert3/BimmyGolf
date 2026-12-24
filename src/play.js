@@ -1,7 +1,7 @@
 // Plays holes: aiming, the flick swing, shot flight, penalties and scoring.
 import * as THREE from 'three';
 import { CUP } from './core/physics.js';
-import { fieldFor, simFor, stamp, TICK, pace, reach } from './core/mini.js';
+import { fieldFor, simFor, stamp, TICK, pace, reach, moment } from './core/mini.js';
 import { CLUBS, clubById, makeShot, maxCarry, suggestClub, allowedShots, SHOTS } from './core/clubs.js';
 import { clamp, lerp, YD, smooth } from './core/rng.js';
 import { audio } from './audio.js';
@@ -18,7 +18,7 @@ export const LEVELS = {
   tour:     { assist: 0,   wind: false, tick: false, read: .18, cup: 1, tap: .3 },
 };
 // How straight and how well judged a computer golfer's swing is.
-export const BOTS = { relaxed: { p: .07, d: .52 }, standard: { p: .04, d: .32 }, tour: { p: .018, d: .14 } };
+export const BOTS = { relaxed: { p: .07, d: .52, gaps: 3 }, standard: { p: .04, d: .32, gaps: 7 }, tour: { p: .018, d: .14, gaps: 14 } };
 export class Play {
   constructor(world, hud) { this.w = world; this.hud = hud; this.state = 'idle'; this.speed = 1; this.bind(); }
   // o: { course, holes: [index], attr, level, wind: {mph, angle}, tod, seed, stimp, practice, onHole(i, strokes, stats), onDone() }
@@ -161,8 +161,12 @@ export class Play {
     const f = this.f, b = this.ball, side = p => (p.x - b.x) * Math.cos(this.aim) + (p.z - b.z) * Math.sin(this.aim), bad = p => p.state === 'water' || !f.mini && ['water', 'ob'].includes(f.inBounds(p.end.x, p.end.z) ? f.surface(p.end.x, p.end.z) : 'ob');
     if (!f.mini) { for (let i = 0; i < 3; i++) { const p = this.predict(this.tick ?? 1, this.putting ? 'line' : true), at = this.putting ? p.pts.reduce((m, q) => Math.hypot(q.x - f.pin.x, q.z - f.pin.z) < Math.hypot(m.x - f.pin.x, m.z - f.pin.z) ? q : m, p.end) : p.end, far = Math.max(1, Math.hypot(at.x - b.x, at.z - b.z)), t = this.putting ? side(at) - side(f.pin) : side(at); if (Math.abs(t) < .02) break; this.aim -= clamp(t / far, -.3, .3) * (this.putting ? .85 : .9); }
       this.refresh(true); if (!this.putting && bad(this.predict(this.tick ?? 1, true))) { const a = this.aim, w = this.tick ?? 1; let ok = false; for (const [q, d] of [[1, .05], [1, -.05], [.88, 0], [1, .1], [1, -.1], [.75, 0], [.88, .1], [.88, -.1], [.6, 0], [1.06, 0], [.5, .15], [.5, -.15]]) { this.aim = a + d; if (!bad(this.predict(Math.min(1, w * q), true))) { this.tick = Math.min(1, w * q); ok = true; break; } } if (!ok) this.aim = a; } }
-    const B = BOTS[level] || BOTS.standard, g = () => (Math.random() + Math.random() + Math.random() - 1.5) / .75, p = clamp((this.tick ?? 1) * (1 + g() * B.p), .03, 1.02), dev = clamp(g() * B.d, -1, 1); this.plan = { power: p, dev, tempo: 0, ang: dev * 15, dur: 200 };
-    this.dirty = false; this.camAddress(); this.w.address(b, this.aim, this.club); this.w.setAim(null); this.w.setLine(null); this.hud.watching(this); this.state = 'think'; this.t = this.quick ? .55 : this.lit ? -7.2 : -.2 - Math.random() * .7;
+    const B = BOTS[level] || BOTS.standard, wait = f.mini && f.movers.length ? this.gap(B) : 0, g = () => (Math.random() + Math.random() + Math.random() - 1.5) / .75, p = clamp((this.tick ?? 1) * (1 + g() * B.p), .03, 1.02), dev = clamp(g() * B.d, -1, 1); this.plan = { power: p, dev, tempo: 0, ang: dev * 15, dur: 200 };
+    this.dirty = false; this.camAddress(); this.w.address(b, this.aim, this.club); this.w.setAim(null); this.w.setLine(null); this.hud.watching(this); this.state = 'think'; this.t = this.quick ? .55 : this.lit ? -7.2 : -.2 - Math.random() * .7; if (wait) this.t = 1.95 - wait;
+  }
+  // Mini golf with moving parts: the computer waits for its moment, and picks its pace to match. Seconds until the putt.
+  gap(B) {
+    const f = this.f, b = this.ball, s = simFor(f, { stimp: this.o.course.green, cupScale: this.L.cup, random: () => .5 }), m = moment(f, this.tick ?? .5, B.gaps, (t, power) => { const q = makeShot({ x: b.x, y: f.height(b.x, b.z), z: b.z }, { power, dev: 0, tempo: 0 }, this.opts(), HALF); s.phase(stamp(f.clock + 1.4 + t + .05 + .16 * power)); let n = 0; while ((q.state === 'roll' || q.state === 'fly') && n++ < 6000) s.step(q); return q; }); this.tick = m.m; return 1.4 + m.t;
   }
   // Show someone else's shot from start to finish, then call back.
   watch(r, from, done) {
