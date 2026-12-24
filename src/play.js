@@ -37,7 +37,7 @@ export class Play {
   // Something that happens after a pause. A tap brings it forward.
   later(fn, ms) { this.due = { fn, t: ms / 1000 * (this.quick ? .55 : 1) }; }
   skip() {
-    const s = this.state; if (s === 'intro') { this.endIntro(); return true; } if (s === 'watch') { this.speed = 5; this.t = Math.max(this.t, .7); return true; } if (s === 'fly') { this.speed = this.speed < 5 ? 5 : 60; return true; }
+    if (this.filming) return false; const s = this.state; if (s === 'intro') { this.endIntro(); return true; } if (s === 'watch') { this.speed = 5; this.t = Math.max(this.t, .7); return true; } if (s === 'fly') { this.speed = this.speed < 5 ? 5 : 60; return true; }
     if (this.due && s !== 'paused') { const d = this.due; this.due = null; if (this.sink) this.sunk(); d.fn(); return true; } if (s === 'aim' && this.w.pre) { this.w.stepUp(.3); return false; } return false;
   }
   // The ball falling into the cup: over the edge, off the far wall, and a rattle at the bottom.
@@ -145,7 +145,7 @@ export class Play {
     const f = this.f, b = this.ball = { x: from.x, y: f.height(from.x, from.z), z: from.z }; this.from = { ...b, lie: r.lie }; this.dry = { x: b.x, z: b.z }; this.lie = r.lie; this.club = clubById(r.club); this.aim = Math.atan2(r.v.vx, -r.v.vz); this.dist = Math.hypot(f.pin.x - b.x, f.pin.z - b.z); this.yd = this.dist * YD; this.dh = f.pin.y - b.y; this.land = null; this.zoom = 0; this.shot = 'full'; this.rec2 = r; this.rim = null; this.contact = null;
     this.sim.phase?.(r.seed); if (f.mini) f.clock = r.seed / TICK - 1.75;
     this.sim.random = rng(r.seed); this.sim.cup = CUP * r.cup; this.b = { x: b.x, y: b.y + .02135, z: b.z, ...r.v, state: r.club === 'P' ? 'roll' : 'fly', t: 0 }; if (r.club === 'P') this.b.vy = 0;
-    this.w.trailClear(); this.w.placeBall({ ...b, y: b.y + .0213 }); this.w.plantGrass(b); this.w.grid(this.putting ? .6 : 0); this.w.focus = null; this.w.pre = null; this.w.nearHint = undefined; this.w.setAim(null); this.w.setLine(null); this.w.hidePin = this.putting && this.dist < (f.mini ? 2.4 : 7); this.w.golfer.actor = null; this.camAddress(); this.w.address(b, this.aim, this.club); this.w.snap(); this.viewing = done; this.state = 'watch'; this.t = 0; this.hud.watching(this);
+    this.w.trailClear(); this.w.placeBall({ ...b, y: b.y + .0213 }); this.w.plantGrass(b); this.w.grid(this.putting && !this.filming ? .6 : 0); this.w.focus = null; this.w.pre = null; this.w.nearHint = undefined; this.w.setAim(null); this.w.setLine(null); this.w.hidePin = this.putting && this.dist < (f.mini ? 2.4 : 7); this.w.golfer.actor = null; this.camAddress(); this.w.address(b, this.aim, this.club); this.w.snap(); this.viewing = done; this.state = 'watch'; this.t = 0; this.hud.watching(this);
   }
   // ---- every frame
   // Touching the rim is not enough: the ball has to have got away from the hole, or stopped outside it.
@@ -164,7 +164,7 @@ export class Play {
       if (n % 5 === 0 && !this.putting) W.trailAdd(b);
     }
     if (this.f.mini) this.f.clock = this.sim.now(b); if (!this.sink) W.placeBall(b); if (this.putting && n) W.trailAdd({ x: b.x, y: b.y, z: b.z }); this.flightCam(b, dt); this.hud.live(this);
-    if (b.state !== 'fly' && b.state !== 'roll') { this.state = 'settle'; this.later(() => this.settle(), b.state === 'holed' ? 1450 : this.putting ? 450 : 900); } else if (!this.putting && this.t > 1.2) this.hud.skip(this.speed < 5 ? 'Tap to speed up' : this.speed < 9 ? 'Tap again to finish' : null);
+    if (b.state !== 'fly' && b.state !== 'roll') { this.state = 'settle'; this.later(() => this.settle(), b.state === 'holed' ? 1450 : this.putting ? 450 : 900); } else if (!this.putting && this.t > 1.2) this.hud.skip(this.speed < 5 ? 'Tap to speed up' : this.speed < 9 ? 'Tap again to finish' : null); if (this.filming) this.hud.skip(null);
   }
   // Curbs, bumpers, boost pads, pipes and the cannon.
   clatter(e, v, b) {
