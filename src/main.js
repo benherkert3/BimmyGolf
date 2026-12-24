@@ -1,4 +1,4 @@
-import { version as VERSION } from '../package.json'; import { stale } from './update.js'; import { TRACKS, FESTIVE } from './music.js'; import FACES from './faces.json'; import { LOGO } from './logo.js'; import './style.css';
+import './fullscreen.js'; import { version as VERSION } from '../package.json'; import { stale } from './update.js'; import { TRACKS, FESTIVE } from './music.js'; import FACES from './faces.json'; import { LOGO } from './logo.js'; import './style.css';
 import { World } from './render/world.js';
 import { Play, LEVELS } from './play.js';
 import { Hud } from './hud.js';

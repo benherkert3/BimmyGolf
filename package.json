@@ -1,6 +1,6 @@
 {
   "name": "bimmygolf",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "description": "BimmyGolf, a 3D golf game for browsers and phones",
   "main": "index.js",
   "scripts": {

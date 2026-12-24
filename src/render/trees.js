@@ -49,8 +49,8 @@ function foliage(k, cards) {
 }
 // A saguaro: ribbed column with one to three raised arms.
 function saguaro(lite) {
-  const seg = lite ? 5 : 10, parts = [], col = (r, h, x, y, z) => { parts.push(new THREE.CylinderGeometry(r * .92, r, h, seg, 1).translate(x, y + h / 2, z), new THREE.SphereGeometry(r * .92, seg, lite ? 3 : 5, 0, 6.2832, 0, 1.5708).translate(x, y + h, z)); };
-  col(.042, .93, 0, 0, 0); for (const [a, y, h] of [[.4, .38, .34], [3.4, .5, .27]]) { const x = Math.cos(a) * .15, z = Math.sin(a) * .15; parts.push(new THREE.CylinderGeometry(.027, .027, .15, seg, 1).rotateZ(1.5708).rotateY(-a).translate(x / 2, y, z / 2), new THREE.SphereGeometry(.03, seg, 4).translate(x, y, z)); col(.03, h, x, y, z); }
+  const seg = lite ? 5 : 10, parts = [], col = (r, h, x, y, z) => { parts.push(new THREE.CylinderGeometry(r * .92, r, h, seg, 1, true).translate(x, y + h / 2, z), new THREE.SphereGeometry(r * .92, seg, lite ? 2 : 4, 0, 6.2832, 0, 1.5708).translate(x, y + h, z)); };
+  col(.042, .93, 0, 0, 0); for (const [a, y, h] of [[.4, .38, .34], [3.4, .5, .27]]) { const x = Math.cos(a) * .15, z = Math.sin(a) * .15; parts.push(new THREE.CylinderGeometry(.027, .027, lite ? .18 : .15, seg, 1, true).rotateZ(1.5708).rotateY(-a).translate(x / 2, y, z / 2)); if (!lite) parts.push(new THREE.SphereGeometry(.03, seg, 4).translate(x, y, z)); col(.03, h, x, y, z); }
   return mergeGeometries(parts);
 }
 function trunk(k) {

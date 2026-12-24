@@ -1,6 +1,6 @@
 # BimmyGolf
 
-A 3D golf game for desktop and mobile browsers. Play single rounds on 60 real courses, the snowy North Pole or five mini golf courses as Bimmy, Herk, seven more ready-made golfers or one you create, with every round and best score recorded; play with friends on one device, online or by sending challenges; or run a career from city amateur to major champion.
+A 3D golf game for desktop and mobile browsers. Play single rounds on 60 real courses, the snowy North Pole, Neon Mesa at night or five mini golf courses as Bimmy, Herk, seven more ready-made golfers or one you create, with every round and best score recorded; play with friends on one device, online or by sending challenges; or run a career from city amateur to major champion.
 
 ## Run it
 
@@ -28,6 +28,7 @@ A 3D golf game for desktop and mobile browsers. Play single rounds on 60 real co
 - `src/offline.js` and `public/sw.js` offline play; the build fills in the file list (`vite.config.js`)
 - `src/play.js` a hole being played; `src/main.js` menus and career screens
 - `src/core/minis.js` the five mini golf courses, `src/core/mini.js` how they play, `src/render/mini.js` how they look. `test/mini.mjs` checks that every hole can be played; `miniplay.mjs`, `minifriends.mjs` and `minishots.mjs` play and picture them in a browser
+- `tools/neon.mjs` lays out Neon Mesa and `src/render/neon.js` builds its town, signs and visitors
 - `tools/northpole.mjs` lays out the North Pole course, `src/render/town.js` builds Christmas Town and `src/render/xmas.js` holds the pieces; `src/carols.js` the holiday songs
 - `tools/logo.mjs` draws the logo; the rest of `tools/` rebuilds `public/courses/` from map data: `fetch.mjs`, `fetch-dem.mjs`, then `build.mjs` and `repair-heights.mjs`
 - `test/` `core.mjs` club distances, `holes.mjs` every hole, `career.mjs` and `balance.mjs` difficulty, `lip.mjs` lip-outs, `swing.mjs` clipping, wrist bend and jumps in the swing, `idle.mjs` clubs against the ground, `tees.mjs` blocked tees, `spikes.mjs` survey errors, `size.mjs` online message size, `net.mjs` joining and dropped connections, `relay.mjs` the public relays (needs the internet)

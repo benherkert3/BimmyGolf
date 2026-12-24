@@ -2,6 +2,40 @@
 
 Each finished build that goes to the website and the shared Claude link gets an entry here.
 
+## v0.10 (24 December 2026)
+
+A desert course at midnight, a season for your crew, and a real edge for every golfer.
+
+### New
+- Neon Mesa: 18 holes at night around a neon desert town. Bimmy's Motel, Herk's Diner, Bill's Craps Casino, a drive-in, campfires with little green visitors, a sign behind every green, a huge moon and something in the sky.
+- Bill can call you at two in the morning during your career. Say yes and the Bill Craps Midnight Classic at Neon Mesa goes on your schedule.
+- Crew season: a league with your friends, a round every few days, a table, and a playoff for the trophy.
+- Careers open with a short intro and your first steps, so you know where to begin.
+- Spoken commentary, using the voices already on your phone or computer. You can turn it off in Settings.
+- Golfers show off their special when you pick them on the golfer screen.
+- The first time you play on a phone, the game shows you with pictures how to put it on your home screen. The same help is in Settings.
+
+### Better
+- Every special now has its own advantage:
+  - Bimmy: the ball floats straight through trees.
+  - Herk: a bigger hole and the line to it.
+  - Jason: sees where the ball will stop, and is warned about water and out of bounds.
+  - Swet: any lie plays like fairway.
+  - Chalmers: the longest hit of all, and the ball skips across water.
+  - Lammy: the ball lands hot and keeps running.
+  - Necco: the smoke still helps on the next swing.
+  - Bill: rolls the dice, and doubles pay extra.
+  - Rahimi: the ball lands soft and stops.
+- Specials are shown up close, so you always see the golfer doing it. Bimmy's is longer.
+- Every special leaves a trail in its own colour behind the ball.
+- Career rounds count towards your course records, from now on.
+
+### Fixed
+- Opened from an iPhone's home screen, the game left an empty strip along the bottom. It now fills the whole screen.
+- A game could freeze while you watched somebody else tap in.
+- Herk's special, and vape breaks before a putt, could happen off screen.
+- The ball's trail did not show on phones and screens with a fast refresh rate.
+
 ## v0.9.1 (23 December 2026)
 
 A quick repair.

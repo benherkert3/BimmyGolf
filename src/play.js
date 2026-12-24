@@ -230,7 +230,7 @@ export class Play {
     const s = { mini: !!f.mini, strokes: this.viewing ? this.rec2.strokes : this.strokes, par: this.h.par, putt: this.putting, from: Math.hypot(q.x - p.x, q.z - p.z), lie: this.lie, left, yards: Math.hypot(b.x - q.x, b.z - q.z) * YD, end, lip: this.rimmed && end !== 'hole', name: look.length > 12 ? look.split(' ')[0] : look }, t = Calls.line(s, this.said ??= []); if (t) { this.hud.call(t); voice.shot(t, Calls.sort(s), s.name); }
   }
   settle() {
-    if (this.state !== 'settle') return; this.high(false); this.comment(); this.rimmed = false; if (this.viewing) { const v = this.viewing; this.viewing = null; this.state = 'wait'; return this.rec2.flags & Shot.TAPIN && b.state !== 'holed' ? this.tap(b, v) : v(); }
+    if (this.state !== 'settle') return; this.high(false); this.comment(); this.rimmed = false; if (this.viewing) { const v = this.viewing; this.viewing = null; this.state = 'wait'; return this.rec2.flags & Shot.TAPIN && this.b.state !== 'holed' ? this.tap(this.b, v) : v(); }
     const run = this.run, b = this.b, f = this.f, go = (msg, tone, flag = 0) => { this.hud.banner(msg, tone); this.state = 'wait'; this.log(flag); this.later(() => this.state === 'wait' && this.run === run && this.upNext(), msg ? 1300 : 350); };
     if (this.o.contest) return this.measured(); if (b.state === 'holed') return this.holed(); const total = Math.hypot(b.x - this.from.x, b.z - this.from.z) * YD, s = f.surface(b.x, b.z);
     if (this.strokes === 1 && this.h.par > 3) { const ok = s === 'fairway' || s === 'green' || s === 'fringe'; this.stats.fw = ok; if (ok) this.stats.drive = Math.round(total); }
