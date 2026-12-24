@@ -4,7 +4,7 @@
   "description": "BimmyGolf, a 3D golf game for browsers and phones",
   "main": "index.js",
   "scripts": {
-    "test": "node test/net.mjs && node test/size.mjs && node test/tees.mjs && node test/match.mjs && node test/cup.mjs && node test/contest.mjs && node test/music.mjs && node test/swing.mjs && node test/idle.mjs && node test/smooth.mjs && node test/lip.mjs && node test/mouth.mjs && node test/feet.mjs && node test/mini.mjs && node test/career.mjs",
+    "test": "node test/net.mjs && node test/size.mjs && node test/tees.mjs && node test/match.mjs && node test/cup.mjs && node test/contest.mjs && node test/unlocks.mjs && node test/music.mjs && node test/swing.mjs && node test/idle.mjs && node test/smooth.mjs && node test/lip.mjs && node test/mouth.mjs && node test/feet.mjs && node test/mini.mjs && node test/career.mjs",
     "dev": "vite --host",
     "build": "vite build",
     "build:dev": "vite build --mode kit --outDir dev-build --emptyOutDir",

@@ -24,14 +24,14 @@ const front = (f, y, z) => { let x = .32; for (let i = 0; i < 60; i++) { const d
 const lerpY = (t, y) => { for (let i = 1; i < t.length; i++) if (y <= t[i][0]) return mix(t[i - 1][1], t[i][1], cl((y - t[i - 1][0]) / (t[i][0] - t[i - 1][0]))); return t.at(-1)[1]; };
 const TOPB = [-.24, .74, -.56, .26, 1.56, .56];
 // ---- clothes. Each returns [{ m: mesh, mat, bones, col }]
-const ARMS = ['hip', 'spine', 'chest', 'neck', 'uaL', 'faL', 'uaR', 'faR'], LEGSB = ['hip', 'spine', 'thL', 'thR', 'shL', 'shR'], CORE = ['hip', 'spine', 'chest', 'neck'];
+const ARMS = ['hip', 'spine', 'chest', 'neck', 'uaL', 'faL', 'uaR', 'faR'], COAT = [...ARMS, 'thL', 'thR'] /* long enough to ride on the thighs */, LEGSB = ['hip', 'spine', 'thL', 'thR', 'shL', 'shR'], CORE = ['hip', 'spine', 'chest', 'neck'];
 export function suit(S, o, h) {
   const out = [], open = [[.78, .055], [1.08, .004], [1.13, .010], [1.30, .044], [1.46, .066]], base = (x, y, z) => { const az = abs(z), flare = .022 + step(1.0, .78, y) * .016; let d = S.torso(x, y, z, flare); d = smin(d, cap(x, y, az, -.004, 1.425, .05, -.004, 1.402, .182, .034, .040), .035); d = smin(d, S.arm(x, y, z, .064, .054, .043), .042);
     d = smax(d, .785 - y - .02 * step(.02, .12, az), .012); d = smax(d, y - 1.474, .008); return smax(d, (J.wr[1] + .022 - y) * .86 + (az - J.wr[2] + .012) * .5, .006); }, f = (x, y, z) => { const az = abs(z); let d = base(x, y, z);
     d = smin(d, Math.min(cap(x, y, az, -.090, 1.474, 0, -.052, 1.474, .076, .012), cap(x, y, az, -.052, 1.474, .076, .030, 1.436, .088, .012, .009)), .010);
     const w = lerpY(open, y); d = smax(d, -Math.max(az - w - .003, .01 - x), .005);
     if (x > 0 && y < 1.0) d -= .0045 * step(.004, -.002, box(x, y, az, .1, .935, .118, .2, .024, .062, .006)); if (x > 0 && z < 0) d -= .003 * step(.002, -.002, box(x, y, z, .1, 1.285, -.112, .2, .0095, .044, .002)); return d + S.creases(x, y, z, .0026) + S.drape(x, y, z, .0036); };
-  out.push({ m: mesh(f, TOPB, h), mat: 'top', bones: ARMS }); out.push({ m: join([1, -1].map(s => lapel(base, open, s))), mat: 'top', bones: CORE, col: () => 1.14, sat: () => 1 }); if (!o.tie) out.push(bust(S));
+  out.push({ m: mesh(f, TOPB, h), mat: 'top', bones: COAT }); out.push({ m: join([1, -1].map(s => lapel(base, open, s))), mat: 'top', bones: CORE, col: () => 1.14, sat: () => 1 }); if (!o.tie) out.push(bust(S));
   const cutW = (x, y, z) => Math.max(abs(z) - lerpY(open, y) - .030, -.012 - x) - Math.max(0, y - 1.405) * .55; // the shirt exists only where the jacket is open
   const shirt = (x, y, z) => smax(smax(smax(S.torso(x, y, z, .006), y - 1.466, .006), .9 - y, .01), cutW(x, y, z), .003), op = !o.tie, plk = (x, y, z) => shirt(x, y, z) - (op && x > .03 ? .0016 * step(.0150, .0135, abs(z)) : 0), vee = (x, y, z) => op ? smax(plk(x, y, z), -Math.max(abs(z) - Math.max(0, (y - 1.398) * .78), .03 - x), .003) : shirt(x, y, z);
   out.push({ m: mesh(vee, [-.13, .95, -.14, .17, 1.50, .14], h * .8), mat: 'shirt', bones: CORE, col: (x, y, z) => { const gp = op ? .36 : .10, t = Math.atan2(abs(z), x + .012), q = cl((t - gp) / (Math.PI - gp)), e = 1.445 + .015 * q - Math.pow(1 - q, 2.2) * .048 - (op ? .004 : 0); return 1 - .34 * Math.exp(-Math.max(0, e - y) / .0075) * step(gp - .14, gp, t) - (op ? .10 * Math.exp(-(((abs(z) - .0158) / .0016) ** 2)) * step(1.41, 1.40, y) : 0); } });

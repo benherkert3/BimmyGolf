@@ -53,6 +53,7 @@ export class Stage {
     });
   }
   stand(b) { if (this.solo) { this.solo.act.set(b); } }
+  hold(id) { const g = this.solo; if (!g) return; g.setClub({ id }); g.act.set('cane'); } // show off a club
   react(n) { this.solo?.act.play(n); }
   bind() { const c = this.w.r.domElement; let x = null; c.addEventListener('pointerdown', e => { if (this.on) { x = e.clientX; audio.unlock(); if (this.mode === 'pair') this.poke(e); } }); addEventListener('pointermove', e => { if (x !== null && this.mode === 'solo') { this.spin += (e.clientX - x) * .011; x = e.clientX; } }); addEventListener('pointerup', () => x = null); }
   // Tap one of them and they react.

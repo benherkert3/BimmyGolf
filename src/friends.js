@@ -78,7 +78,7 @@ export function friends(X) {
   // Keep the standings of a cup, or put a finished one in the books.
   function finishCup(cup, done, st, me) {
     if (!game) store.set('cup', done ? null : { ...(store.get('cup', null) || {}), cup, t: Date.now() }); if (!done) return; const win = st.filter(r => r.pos === 1), all = store.get('cups', []);
-    if (!all.some(q => q.id === cup.id)) store.set('cups', [...all, { id: cup.id, t: Date.now(), win: win.map(r => r.name).join(' and '), rest: st.filter(r => r.pos > 1).map(r => r.name).join(', ') || 'nobody', pts: win[0].pts, n: cup.rounds.length }].slice(-30));
+    if (!all.some(q => q.id === cup.id)) store.set('cups', [...all, { id: cup.id, t: Date.now(), win: win.map(r => r.name).join(' and '), rest: st.filter(r => r.pos > 1).map(r => r.name).join(', ') || 'nobody', pts: win[0].pts, n: cup.rounds.length, me: !game || win.some(r => r.id === me.id) }].slice(-30));
     if (game) { const R_ = store.get('rivals', {}), a = st.find(r => r.id === me.id); for (const r of st) { const p = game.known.get(r.id); if (p?.rid && p.rid !== rid && a) R.cupNote(R_, p.rid, p.name, r.pos - a.pos, cup.id); } store.set('rivals', R_); }
   }
   function leave() { clearInterval(tick); net(null); talk(false); if (game) { game.leave(); game = null; } party = null; }
