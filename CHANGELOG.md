@@ -2,7 +2,7 @@
 
 Each finished build that goes to the website and the shared Claude link gets an entry here.
 
-## v0.12 (soon)
+## v0.12 (24 December 2026, 4:39 am ET)
 
 Chaos mode, a shot timer, and much smoother online games.
 
@@ -30,6 +30,7 @@ Chaos mode, a shot timer, and much smoother online games.
 ### Fixed
 - The scorecard between holes flickered, because it was rebuilt every time news came in.
 - A tap on Next hole could be lost while the scorecard was being rebuilt.
+- Somebody who left early could be named the winner.
 - You could be stuck behind somebody who had not finished. You can always go on without them now.
 
 ## v0.11 (24 December 2026, 2:08 am ET)
