@@ -4,7 +4,7 @@ const DAY = 864e5, START = Date.UTC(2026, 0, 5);
 export const weekOf = (t = Date.now()) => Math.floor((t - START) / (7 * DAY)), endOf = n => START + (n + 1) * 7 * DAY;
 export const left = (n, t = Date.now()) => { const h = Math.max(0, (endOf(n) - t) / 36e5); return h >= 48 ? `${Math.floor(h / 24)} days left` : h >= 2 ? `${Math.floor(h)} hours left` : 'Ends very soon'; };
 export function challenge(n, idx) { // every course comes up once before any comes back
-  const all = Object.keys(idx).sort(), r = rng('order' + Math.floor(n / all.length)); for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
+  const all = Object.keys(idx).filter(k => !idx[k].fantasy).sort(), r = rng('order' + Math.floor(n / all.length)); for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
   const course = all[n % all.length], q = rng('week' + n); return { course, holes: 6, level: 'standard', tod: q.pick(n < 52 ? ['morning', 'midday', 'evening', 'overcast'] : ['morning', 'midday', 'evening', 'overcast', 'morning', 'midday', 'rain', 'fog']) /* rain and fog from January 2027, so a week never changes halfway */, windNow: { mph: Math.round(idx[course].wind * q.range(.5, 1.5)), angle: Math.round(q() * 628) / 100 }, seed: 'w' + n, weekly: n };
 }
 export const better = (a, b) => !b || a.p < b.p;

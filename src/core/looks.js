@@ -9,7 +9,7 @@ export const BEARD = [['none', 'Clean'], ['stubble', 'Stubble'], ['tache', 'Mous
 export const TOPS = [['suit', 'Suit'], ['hoodie', 'Hoodie'], ['polo', 'Polo'], ['sweater', 'Sweater'], ['fishing', 'Fishing vest'], ['quarter', 'Quarter-zip'], ['tee', 'Long-sleeve tee'], ['jacket', 'Open jacket'], ['bare', 'Shirtless']];
 export const LEGS = [['pants', 'Trousers'], ['shorts', 'Shorts']];
 export const SHOES = [['oxford', 'Dress shoes'], ['golf', 'Golf shoes'], ['court', 'Court sneakers'], ['trail', 'Trail shoes'], ['knit', 'Knit sneakers'], ['boot', 'Work boots']];
-export const HATS = [['none', 'None'], ['cap', 'Cap'], ['back', 'Backwards cap'], ['beanie', 'Beanie'], ['bucket', 'Bucket hat'], ['ushanka', 'Ushanka'], ['mask', 'Ski mask'], ['maskcap', 'Ski mask and cap']];
+export const HATS = [['none', 'None'], ['cap', 'Cap'], ['back', 'Backwards cap'], ['beanie', 'Beanie'], ['bucket', 'Bucket hat'], ['ushanka', 'Ushanka'], ['santa', 'Santa hat'], ['mask', 'Ski mask'], ['maskcap', 'Ski mask and cap']];
 export const SPECS = [['', 'None'], ['glasses', 'Glasses'], ['shades', 'Shades']];
 export const CHAINS = [['', 'None'], ['thin', 'Thin chain'], ['big', 'Big chains']];
 export const HATL = [['', 'Blank'], ['NY', 'NY'], ['ny', 'ny, blue and red'], ['BG', 'BG leaf'], ['BGblue', 'BG leaf, blue']];
@@ -45,6 +45,9 @@ export function fix(l) {
   if (l.skin) b.skin = l.skin; b.outfits[0] = wear({ topc: l.shirt || '#f5f4ef', legc: l.pants || '#3b3f45', hat: 'cap', hatc: l.cap || '#1b2947' }); return b;
 }
 
+// On the Christmas courses everyone gets a Santa hat for the day. Ski masks stay on underneath. Nothing about the saved golfer changes.
+let xmas = false; export const festive = on => { xmas = !!on; };
+export const dressed = l => { if (!xmas) return l; const o = l.outfits[l.wearing], hat = /mask/.test(o.hat) ? 'masksanta' : 'santa', q = { ...o, hat, hatc: '#c4161f', hatl: '', fur: '#f4f3ee', hood: false }; return { ...l, outfits: l.outfits.map((w, i) => i === l.wearing ? q : w) }; };
 // A golfer that arrived from someone else: keep only values the game itself could have made.
 const HEX = /^#[0-9a-f]{6}$/i, one = (v, l, d) => l.some(x => x[0] === v) ? v : d, num = (v, a, b, d = 0) => Number.isFinite(+v) ? Math.min(b, Math.max(a, +v)) : d, col = (v, d) => HEX.test(v) ? v : d;
 export const cleanName = (n, d = 'Golfer') => String(n ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g, '').trim().slice(0, 24) || d;

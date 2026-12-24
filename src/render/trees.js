@@ -75,26 +75,26 @@ function barkMat(color) {
   return m;
 }
 function ribMat() { const m = new THREE.MeshLambertMaterial({ color: '#ffffff' }); m.onBeforeCompile = s => { s.vertexShader = 'varying vec3 vN2; varying float vH;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvN2=normal; vH=position.y;'); s.fragmentShader = 'varying vec3 vN2; varying float vH;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nfloat rib=sin(atan(vN2.z,vN2.x)*13.); diffuseColor.rgb*=.86+.22*rib*step(abs(vN2.y),.8); diffuseColor.rgb*=mix(.62,1.,smoothstep(0.,.18,vH));'); }; return m; }
-export function instances(list, cards) { // list: {x,y,z,k,h,r,rot,tint}
+export function instances(list, cards, snow = 0) { // list: {x,y,z,k,h,r,rot,tint}
   const g = new THREE.Group(), by = {}; for (const t of list) (by[t.k] ??= []).push(t);
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), V = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color(), c2 = new THREE.Color();
   for (const [k, l] of Object.entries(by)) {
     if (k === 'saguaro') { const a = new THREE.InstancedMesh(memo(geoCache, k + (cards ? 'f' : ''), () => saguaro(!!cards)), memo(matCache, 'saguaro', () => ribMat()), l.length); l.forEach((t, i) => { Q.setFromAxisAngle(up, t.rot); S.set(t.h, t.h, t.h); M.compose(V.set(t.x, t.y, t.z), Q, S); a.setMatrixAt(i, M); a.setColorAt(i, col.set(LOOK[k].col[0]).lerp(c2.set(LOOK[k].col[1]), t.tint)); }); a.computeBoundingSphere(); g.add(a); continue; }
     const L = LOOK[k], n = cards ? Math.min(cards, L.cards) : L.cards, a = new THREE.InstancedMesh(memo(geoCache, k + n, () => foliage(k, n)), memo(matCache, L.leaf, () => leafMat(L.leaf)), l.length);
     const b = SPEC[k].base > .05 ? new THREE.InstancedMesh(memo(geoCache, k + (cards ? 'f' : 't'), () => cards ? new THREE.CylinderGeometry(.007, .018, .9, 4, 1, true).translate(0, .45, 0) : trunk(k)), memo(matCache, k + 't', () => barkMat(L.bark)), l.length) : null;
-    l.forEach((t, i) => { Q.setFromAxisAngle(up, t.rot); const w = t.r / SPEC[k].r; S.set(w, t.h, w); M.compose(V.set(t.x, t.y, t.z), Q, S); a.setMatrixAt(i, M); b?.setMatrixAt(i, M); col.set(L.col[0]).lerp(c2.set(L.col[1]), t.tint).lerp(c2.setRGB(.13, .13, .09), .16).multiplyScalar(1.5); a.setColorAt(i, col); });
+    l.forEach((t, i) => { Q.setFromAxisAngle(up, t.rot); const w = t.r / SPEC[k].r; S.set(w, t.h, w); M.compose(V.set(t.x, t.y, t.z), Q, S); a.setMatrixAt(i, M); b?.setMatrixAt(i, M); col.set(L.col[0]).lerp(c2.set(L.col[1]), t.tint).lerp(c2.setRGB(.13, .13, .09), .16).multiplyScalar(1.5); if (snow && SPEC[k].base > .05) col.lerp(c2.setRGB(1.75, 1.95, 2.2), snow * (.55 + .45 * t.tint)); a.setColorAt(i, col); });
     a.computeBoundingSphere(); g.add(a); if (b) { b.computeBoundingSphere(); g.add(b); }
   }
   return g;
 }
 export function buildTrees(f, quality) {
-  const g = new THREE.Group(); g.add(instances(f.trees));
+  const g = new THREE.Group(); const snow = f.course.biome === 'snow' ? .6 : 0; g.add(instances(f.trees, 0, snow));
   // Trees on the rest of the property, thinner with distance.
   const c = f.course, G = c.grid, map = courseMap(c), r = rng(c.id + 'far'), far = [], W = (G.w - 1) * G.step, H = (G.h - 1) * G.step, kinds = [...new Set(f.trees.filter(t => SPEC[t.k].base > .05).map(t => t.k))]; if (!kinds.length) kinds.push('oak');
   const put = (e, n) => { const [x, z] = f.toLocal(e, n); if (x > f.x0 + 1 && x < f.x1 - 1 && z > f.z0 + 1 && z < f.z1 - 1) return; const h = demAt(c, e, n); if (c.sea !== undefined && h < c.sea + 1) return; const k = r.pick(kinds), s = SPEC[k], t = r.range(...s.h); far.push({ x, z, y: h - .5, k, h: t, r: t * s.r * 1.15, rot: r() * 6.28, tint: r(), d: Math.max(f.x0 - x, x - f.x1, f.z0 - z, z - f.z1) }); };
   for (let i = 0; i < c.trees.length; i += 2) put(c.trees[i], c.trees[i + 1]);
   const S = 11; for (let e = G.x0; e < G.x0 + W; e += S) for (let n = G.y0; n < G.y0 + H; n += S) { const a = e + r() * S, b = n + r() * S; if (map.wood(a, b) && r() < .8) put(a, b); }
-  far.sort((a, b) => a.d - b.d); g.add(instances(far.slice(0, quality > 1 ? 3600 : 1300), 9)); return g;
+  far.sort((a, b) => a.d - b.d); g.add(instances(far.slice(0, quality > 1 ? 3600 : 1300), 9, snow)); return g;
 }
 export function buildBuildings(f) {
   const parts = [], col = new THREE.Color(), r = rng(f.course.id + 'b'), walls = ['#d9d2c3', '#c9bda8', '#e4dfd4', '#b8a78f', '#cfd0cb'], roofs = ['#6b5a4d', '#77706a', '#5b5f63', '#80604c']; let n = 0;

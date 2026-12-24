@@ -11,15 +11,15 @@ function body(fine) {
   const chest = new THREE.CylinderGeometry(.185, .15, .58, s + 2, 2).scale(1, 1, .66).translate(0, 1.13, 0), head = new THREE.SphereGeometry(.105, s + 2, s).scale(.92, 1.16, 1).translate(0, 1.59, 0), hair = new THREE.SphereGeometry(.113, s + 2, s, 0, 6.2832, 0, 1.45).scale(.95, 1.12, 1.03).translate(0, 1.605, -.012), brim = new THREE.CylinderGeometry(.1, .11, .014, s + 2).scale(.85, 1, 1).translate(0, 1.645, .1);
   return mergeGeometries([leg(-.085), leg(.085), shoe(-.085), shoe(.085), part(chest, 0), part(new THREE.CylinderGeometry(.045, .05, .12, s, 1, true).translate(0, 1.45, 0), 2), part(head, 2), part(hair, 3), part(brim, 5), arm(-1), arm(1), fore(-1), fore(1)].map(g => g.index ? g.toNonIndexed() : g));
 }
-const U = { uCheer: { value: 0 }, uGroan: { value: 0 }, uSee: { value: new THREE.Vector3() }, uBall: { value: new THREE.Vector4(1e6, 1e6, 0, 1) }, uFar: { value: 70 } };
+const U = { uCheer: { value: 0 }, uGroan: { value: 0 }, uXmas: { value: 0 }, uSee: { value: new THREE.Vector3() }, uBall: { value: new THREE.Vector4(1e6, 1e6, 0, 1) }, uFar: { value: 70 } };
 // Ground near the ball, and the line it is about to fly along, is kept clear: people step aside.
 const PART = 'uniform float uTime,uCheer,uFar; uniform vec4 uBall;\nfloat clearing(vec2 p){ vec2 d=p-uBall.xy; float a=clamp(dot(d,uBall.zw),0.,uFar); float b=length(d-uBall.zw*a); return smoothstep(3.4,4.6,b)*smoothstep(6.5,8.5,length(d))*smoothstep(2.,3.5,distance(p,cameraPosition.xz)); }\n';
 function people(list, fine, salt = '') {
   const g = body(fine), n = list.length, seed = new Float32Array(n * 4), r = rng('fans' + salt); for (let i = 0; i < n * 4; i++) seed[i] = r(); g.setAttribute('aS', new THREE.InstancedBufferAttribute(seed, 4));
   const m = new THREE.MeshLambertMaterial(), mesh = new THREE.InstancedMesh(g, m, n), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3(), c = new THREE.Color();
   list.forEach((p, i) => { const h = r.range(.9, 1.07), w = h * r.range(.92, 1.22); M.compose(P.set(p.x, p.y, p.z), Q.setFromAxisAngle(up, p.a + r.range(-.25, .25)), S.set(w, h, w)); mesh.setMatrixAt(i, M); mesh.setColorAt(i, c.set(r.pick(SHIRTS))); });
-  m.onBeforeCompile = s => { s.uniforms.uTime = shared.uTime; s.uniforms.uCheer = U.uCheer; s.uniforms.uGroan = U.uGroan; s.uniforms.uSee = U.uSee; s.uniforms.uBall = U.uBall; s.uniforms.uFar = U.uFar;
-    s.vertexShader = 'attribute float aP,aM; attribute vec4 aS; uniform float uGroan; uniform vec3 uSee;\n' + PART + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  m.onBeforeCompile = s => { s.uniforms.uTime = shared.uTime; s.uniforms.uCheer = U.uCheer; s.uniforms.uGroan = U.uGroan; s.uniforms.uSee = U.uSee; s.uniforms.uXmas = U.uXmas; s.uniforms.uBall = U.uBall; s.uniforms.uFar = U.uFar;
+    s.vertexShader = 'attribute float aP,aM; attribute vec4 aS; uniform float uGroan,uXmas; uniform vec3 uSee;\n' + PART + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       { float t=uTime+aS.x*40., ch=clamp(uCheer*1.5-aS.y*.5,0.,1.), hop=step(.55,aS.z);
         float gr=(1.-ch)*smoothstep(0.,.35,uGroan-aS.z*.25); /* hands on heads */
         if(aM!=0.){ float up=mix(gr*step(.35,aS.w)*2.5,aS.w>.5?2.75:1.75,ch)+(aS.w>.5?0.:ch*.25*sin(t*17.)), fw=aS.y>.6&&ch<.2?.55:.06; vec3 o=vec3(aM*.21,1.39,0.); vec3 q=transformed-o; float a=-max(up,fw), c=cos(a), s=sin(a); q=vec3(q.x,q.y*c-q.z*s,q.y*s+q.z*c); q.x+=aM*(aS.w>.5?-.12*q.y*-ch:-.55*ch*length(q)); q.x-=aM*gr*step(.35,aS.w)*length(q)*.42; transformed=o+q; }
@@ -28,7 +28,7 @@ function people(list, fine, salt = '') {
         transformed*=clearing(instanceMatrix[3].xz); }
       if(aP>4.5&&aS.y>=.42) transformed=vec3(0.,1.6,0.)*clearing(instanceMatrix[3].xz);`);
     s.vertexShader = s.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
-      if(aP>.5){ float k=aS.x; vec3 skin=mix(vec3(.80,.50,.36),vec3(.16,.075,.04),pow(aS.z,2.2)); vec3 hat=aS.y<.42?(aS.w<.5?vec3(.80,.80,.76):vec3(.03,.05,.12)):mix(vec3(.02,.013,.01),vec3(.22,.12,.05),k*k); vec3 pant=k<.4?vec3(.32,.25,.16):k<.65?vec3(.02,.025,.045):k<.85?vec3(.05,.075,.13):vec3(.45,.44,.40); vColor.rgb=aP<1.5?pant:aP<2.5?skin:aP<3.5||aP>4.5?hat:vec3(.6); }`); };
+      if(aP>.5){ float k=aS.x; vec3 skin=mix(vec3(.80,.50,.36),vec3(.16,.075,.04),pow(aS.z,2.2)); vec3 hat=aS.y<.42?(aS.w<.5?vec3(.80,.80,.76):vec3(.03,.05,.12)):mix(vec3(.02,.013,.01),vec3(.22,.12,.05),k*k); if(uXmas>.5) hat=aS.w<.7?vec3(.62,.012,.02):vec3(.02,.22,.08); vec3 pant=k<.4?vec3(.32,.25,.16):k<.65?vec3(.02,.025,.045):k<.85?vec3(.05,.075,.13):vec3(.45,.44,.40); vColor.rgb=aP<1.5?pant:aP<2.5?skin:aP<3.5||aP>4.5?hat:vec3(.6); }`); };
   mesh.frustumCulled = false; mesh.receiveShadow = true; const sh = new THREE.CircleGeometry(.34, 10).rotateX(-Math.PI / 2).translate(.07, .03, .03), sm = new THREE.MeshBasicMaterial({ color: '#0c140c', transparent: true, opacity: .3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -12 }), dots = new THREE.InstancedMesh(sh, sm, n); dots.instanceMatrix = mesh.instanceMatrix; dots.frustumCulled = false; dots.renderOrder = 1;
   sm.onBeforeCompile = s => { s.uniforms.uTime = shared.uTime; s.uniforms.uCheer = U.uCheer; s.uniforms.uBall = U.uBall; s.uniforms.uFar = U.uFar; s.vertexShader = PART + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed*=clearing(instanceMatrix[3].xz);'); };
   const o = new THREE.Group(); o.add(mesh, dots); return o;
@@ -42,7 +42,7 @@ function stand(f, x, z, face, W, rows, list, r, fullness) { // a raked stand fac
   const g = mergeGeometries(out); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.position.set(x, y0, z); m.rotation.y = face; return m;
 }
 // level: 0 nobody, 1 a packed major. big: grandstands on this hole.
-export function buildCrowd(f, level, big, quality) {
+export function buildCrowd(f, level, big, quality) { U.uXmas.value = f.course.holiday ? 1 : 0;
   const o = new THREE.Group(); U.uCheer.value = 0; if (!(level > 0)) return o; let seats = 0; const r = rng(f.course.id + f.hole.n + 'crowd'), list = [], ropes = [], P = f.pin, T = f.teePos, cap = Math.round((quality > 1 ? 700 : 260) * clamp(level + .15)), homes = f.localPolys('building');
   const free = (x, z, mown) => f.inBounds(x, z) && !f.isWater(x, z) && f.dist('water', x, z) < -1.5 && f.dist('bunker', x, z) < -1 && f.dist('green', x, z) < -6 && f.dist('tee', x, z) < -2.5 && (mown || f.dist('fairway', x, z) < -2) && !homes.some(p => x > p.b[0] - 2 && x < p.b[1] + 2 && z > p.b[2] - 2 && z < p.b[3] + 2) && !(f.treesNear(x, z) || []).some(t => Math.hypot(t.x - x, t.z - z) < .9);
   const steep = (x, z) => { const [a, b] = f.slope(x, z, 1.5); return Math.hypot(a, b) > .5; }, L = f.line, last = L.at(-2), app = Math.atan2(last[0] - P.x, last[1] - P.z), stands = [];

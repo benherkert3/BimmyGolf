@@ -19,7 +19,7 @@ function shade(f, sun) {
   return Uint8Array.from(o, v => v * 255);
 }
 const GLSL = /* glsl */`
-uniform sampler2D tA,tB,tC,uNoise; uniform vec4 uRect; uniform vec2 uTex; uniform float uTime,uGrid,uSea,uStripe; uniform vec3 cRough,cDeep,cFair,cGreen,cTee,cSand,cWaste,cWood; uniform vec2 uPin; uniform float uCup;
+uniform sampler2D tA,tB,tC,uNoise; uniform vec4 uRect; uniform vec2 uTex; uniform float uTime,uGrid,uSea,uStripe,uSnow; uniform vec3 cRough,cDeep,cFair,cGreen,cTee,cSand,cWaste,cWood; uniform vec2 uPin; uniform float uCup;
 varying vec3 vP; varying vec3 vN2;
 float bandD(float v){return (v*2.-1.)*${BAND.toFixed(1)};}
 float edge(float d,float w){return smoothstep(-w,w,d);}
@@ -35,6 +35,7 @@ float w=max(px*.7,.05);
 float rough=smoothstep(-11.,-3.,dF);
 vec3 col=mix(cDeep,cRough,clamp(rough+.35*(n1-.5),0.,1.));
 col*=.80+.42*n2*.6+.34*n3*.5+.1; col*=mix(1.,.62+.76*n4,near*.75);
+if(uSnow>.5){ col=mix(cDeep,cRough,clamp(rough+.35*(n1-.5),0.,1.))*(.93+.09*n2+.05*n3)*mix(1.,.95+.10*n4,near); float gl=texture2D(uNoise,q*11.3).a*texture2D(uNoise,q*8.1+.4).a; col+=smoothstep(.50,.62,gl)*fine*.5; }
 float wood=edge(dWd+3.*(n3-.5),1.4); col=mix(col,cWood*(.72+.5*n3)*(mix(1.,.7+.6*n4,near)),wood*(1.-rough*.8));
 col=mix(col,cWaste*(.82+.3*n3),edge(dS+wob*1.5,.3));
 float semi=edge(dF+2.2+wob,.25); col=mix(col,mix(cRough,cFair,.5)*(.86+.24*n3)*mix(1.,.8+.4*n4,near*.6),semi*(1.-edge(dB,w)));
@@ -52,7 +53,7 @@ vec3 sand=cSand*(.90+.16*n3)*mix(1.,.95+.07*rake,(1.-smoothstep(.01,.05,px)));
 sand*=.80+.20*smoothstep(0.,1.1,dB); col=mix(col,sand,bk);
 col*=1.-.38*edge(dB+.22,.16)*(1.-edge(dB-.04,.1)); 
 col=mix(col,vec3(.42,.40,.36)*(.9+.2*n3),edge(dP,w+.05)*(1.-edge(dG,w)));
-col=mix(col,vec3(.16,.17,.10),smoothstep(-1.2,.3,dW)*.75);
+col=mix(col,mix(vec3(.16,.17,.10),vec3(.62,.76,.90),uSnow),smoothstep(-1.2,.3,dW)*.75);
 if(uSea>-900.){ float hs=vP.y-uSea; float bea=(1.-smoothstep(1.2,3.2,hs+n3*1.2))*(1.-smoothstep(-9.,-4.,max(dF,max(dT,dG)))); col=mix(col,vec3(.60,.53,.40)*(.85+.3*n3),bea); float wv=sin(uTime*.55+n1*9.+q.x*.03); col=mix(col,vec3(.28,.26,.2),(1.-smoothstep(.1,.7,hs))*.6); col=mix(col,vec3(.92,.95,.95),smoothstep(.22,.0,abs(hs-.28-.22*wv))*(.3+n3*.9)); }
 float sh=C.r*smoothstep(.12,.72,C.r+.55*(n3-.32)); 
 if(uGrid>.01){ float on=uGrid*edge(dG+4.,1.); vec3 nn=normalize(vN2); vec2 dn=nn.xz; float sl=length(dn); vec2 g=abs(fract(q)-.5); float ln=1.-smoothstep(.0,.008+px*.8,.5-max(g.x,g.y)); vec3 gc=mix(vec3(.35,.85,1.),mix(vec3(1.,.95,.35),vec3(1.,.28,.12),smoothstep(.025,.055,sl)),smoothstep(.006,.025,sl)); col=mix(col,gc,ln*.42*on);
@@ -61,7 +62,7 @@ col=mix(col,vec3(.90,.90,.84),(1.-smoothstep(.0545,.0575,cupd))*step(.001,uCup))
 diffuseColor.rgb=col;
 gGrass=(1.-bk)*(1.-edge(dP,w+.05))*(1.-wood*(1.-rough*.8)); gLush=max(edge(dF+.2,.4),max(edge(dG+1.6,.3),edge(dT,.3)));
 // Mown grass leans one way: stripes look light when you look along the lean and dark against it.
-vec2 vd=normalize(cameraPosition.xz-vP.xz); float lean=dot(vd,normalize(vec2(-.28,.96))); col*=1.+stripe*.13*lean*gLush*(1.-edge(dG,w)); col=mix(vec3(dot(col,vec3(.3,.55,.15))),col,.80); col*=mix(vec3(1.),vec3(1.13,1.,.70),gGrass); diffuseColor.rgb=col;
+vec2 vd=normalize(cameraPosition.xz-vP.xz); float lean=dot(vd,normalize(vec2(-.28,.96))); col*=1.+stripe*.13*lean*gLush*(1.-edge(dG,w)); col=mix(vec3(dot(col,vec3(.3,.55,.15))),col,.80); col*=mix(vec3(1.),mix(vec3(1.13,1.,.70),vec3(1.),uSnow),gGrass); diffuseColor.rgb=col;
 `;
 // Layers: 0 is seen by everything, NEAR only by the real camera, MIRROR only by the one that draws reflections.
 export const NEAR = 2, MIRROR = 1;
@@ -87,7 +88,7 @@ export function buildTerrain(f, light, sunLocal) {
   const mat = new THREE.MeshLambertMaterial(), D = f.sd, u = {
     tA: { value: packed(f, [D.fairway, D.green, D.bunker, D.water]) }, tB: { value: packed(f, [D.tee, D.path, D.sand, D.sand]) }, tC: { value: packed(f, [shade(f, sunLocal), D.wood]) },
     uNoise: shared.uNoise, uTime: shared.uTime, uRect: { value: new THREE.Vector4(f.x0, f.z0, 0, 0) }, uTex: { value: new THREE.Vector2(f.sw, f.sh) }, uGrid: { value: 0 }, uSunL: { value: sunLocal.clone() }, uSunC: { value: new THREE.Color(light.sun).multiplyScalar(light.si / 3.4) }, uSea: { value: f.sea ?? -999 }, uPin: { value: new THREE.Vector2(f.pin.x, f.pin.z) }, uCup: { value: 0 },
-    uStripe: { value: f.course.biome === 'links' ? .25 : 1 }, cRough: C(c.rough), cDeep: C(c.deep), cFair: C(c.fair), cGreen: C(c.green), cTee: C(c.tee), cSand: C(c.sand), cWaste: C(c.waste), cWood: C(c.wood) };
+    uStripe: { value: f.course.biome === 'links' ? .25 : 1 }, uSnow: { value: f.course.biome === 'snow' ? 1 : 0 }, cRough: C(c.rough), cDeep: C(c.deep), cFair: C(c.fair), cGreen: C(c.green), cTee: C(c.tee), cSand: C(c.sand), cWaste: C(c.waste), cWood: C(c.wood) };
   mat.onBeforeCompile = s => { Object.assign(s.uniforms, u);
     s.vertexShader = 'varying vec3 vP; varying vec3 vN2;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position; vN2=normal;');
     s.fragmentShader = GLSL + s.fragmentShader.replace('#include <color_fragment>', COLOR)
@@ -111,6 +112,7 @@ function farGround(g, f, c) {
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(all); geo.computeVertexNormals(); geo.setIndex(null);
   const cm = courseMap(f.course, c), m = new THREE.MeshLambertMaterial({ map: cm.tex });
   m.onBeforeCompile = s => { s.uniforms.uNoise = shared.uNoise; s.uniforms.tLake = { value: cm.lake }; s.vertexShader = 'varying vec3 vP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position;'); s.fragmentShader = 'uniform sampler2D uNoise,tLake; varying vec3 vP;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nif(texture2D(tLake,vec2(vMapUv.x,1.-vMapUv.y)).r>.5) discard;\nfloat a=texture2D(uNoise,vP.xz*.006).r,b=texture2D(uNoise,vP.xz*.05).g; float d=texture2D(uNoise,vP.xz*.21).b; diffuseColor.rgb*=.66+.34*a+.26*b+.16*d; diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.14,1.02,.72),smoothstep(.45,.8,a)*.45); diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.55,.15))),diffuseColor.rgb,.80)*vec3(1.09,1.,.78);'); };
+  if (f.course.biome === 'snow') { const make = m.onBeforeCompile; m.onBeforeCompile = s => { make(s); s.fragmentShader = s.fragmentShader.replace(/diffuseColor.rgb\*=.66[^\n]*/, 'diffuseColor.rgb*=.90+.10*a+.05*b;'); }; m.customProgramCacheKey = () => 'far-snow'; }
   tiles(g, geo, m, w, h, (a, b, d, e) => !(inner(a) && inner(b) && inner(d) && inner(e)), 40, 3, null, true);
 }
 // Top-down painting of the course, used for distant ground and scattering far trees.

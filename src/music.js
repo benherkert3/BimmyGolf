@@ -1,5 +1,6 @@
 // Original background music, played live. 'lounge': electric piano, bass, soft drums and a lazy lead line.
 // 'dark': darkwave / post-punk, with a picked bass, drum machine, cold strings and a chorus guitar.
+import { HOLIDAY } from './carols.js';
 const hz = m => 440 * Math.pow(2, (m - 69) / 12), BEAT = 60 / 78, SW = .16;
 // Chords as [bass, notes...]; two eight-bar sections that take turns.
 const A = [[41, 57, 60, 64, 67], [40, 55, 59, 62, 66], [38, 57, 60, 64, 65], [43, 53, 57, 59, 64], [36, 55, 59, 62, 64], [45, 55, 60, 61, 64], [38, 53, 57, 60, 64], [43, 53, 57, 60, 62]];
@@ -30,14 +31,27 @@ export const SONGS = [
   { id: 'grave', name: 'Graveyard Shift', bpm: 104, feel: 'march', lead: 'glass', parts: [[GV, null, 'pt'], [GV, null, 'bpt'], [GH, null, 'bdph', GHB], [GV, null, 'bdgp'], [GH, null, 'bdgph', GHB], [GB, GBL, 'pl'], [GB, GBL, 'bdpl'], [GH, null, 'bdgph', GHB], [GV, null, 'bpt']] },
   { id: 'static', name: 'Back Nine Static', bpm: 164, feel: 'rush', lead: 'square', parts: [[SV, null, 'bd'], [SV, SVL, 'bdl'], [SV, SVL, 'bdgl'], [SH, SHL, 'bdpl'], [SV, SVL, 'bdl'], [SH, SHL, 'bdgpl'], [SB, null, 'bp'], [SB, null, 'bdgp'], [SH, SHL, 'bdgpl'], [SH, SHL, 'bdgpl'], [SV, SVL, 'bdl']] },
 ];
+export const FESTIVE = [['all', 'All holiday', 'Carols and dark carols, mixed'], ['carols', 'Carols', 'Bells, strings and sleigh bells'], ['dark', 'Dark carols', 'Darkwave and post-punk Christmas'], ['off', 'Usual soundtrack']];
 export const TRACKS = [['dark', 'Darkwave', 'Four post-punk songs: driving bass, cold synths and a drum machine'], ['lounge', 'Clubhouse', 'Easy electric piano and soft drums']];
 export class Music {
-  constructor() { this.on = true; this.track = 'dark'; this.level = 0; this.step = 0; this.bar = 0; this.no = 0; }
-  get song() { return SONGS[this.no]; }
-  get beat() { return this.track === 'dark' ? 60 / this.song.bpm : BEAT; }
+  constructor() { this.on = true; this.track = 'dark'; this.level = 0; this.step = 0; this.bar = 0; this.no = 0; this.xno = 0; this.holiday = false; this.xmas = 'all'; }
+  get fest() { return this.holiday && this.xmas !== 'off'; }
+  get list() { return HOLIDAY.filter(s => this.xmas === 'all' || (s.feel === 'carol') === (this.xmas === 'carols')); }
+  get song() { const l = this.list; return this.fest ? l[this.xno % l.length] : SONGS[this.no]; }
+  // What is playing: the player's choice of soundtrack, or on a Christmas course the holiday songs, some as carols and some dark.
+  get now() { return !this.fest ? this.track : this.song.feel === 'carol' ? 'carol' : 'dark'; }
+  get beat() { return this.now === 'lounge' ? BEAT : 60 / this.song.bpm; }
+  get steps() { return this.now !== 'lounge' && this.song.n || 8; }
+  get length() { const s = this.song; return this.now === 'carol' ? s.bars.length * 2 + 1 : s.parts.length * 8; }
+  tint() { if (this.lp) this.lp.frequency.value = this.now === 'lounge' ? 5200 : 8200; }
+  // Christmas courses bring their own music. Anywhere else the usual soundtrack picks up where it was.
+  season(on) { on = !!on; if (on === this.holiday) return; this.holiday = on; if (on) this.xno = Math.floor(Math.random() * this.list.length); if (this.xmas !== 'off') this.fresh(); }
+  // On those courses the player can pick only carols, only the dark ones, both, or their usual soundtrack.
+  festive(k) { if (k === this.xmas) return; this.xmas = k; this.xno = 0; if (this.holiday) this.fresh(); }
+  fresh() { this.step = this.bar = 0; this.tint(); if (this.ctx) { this.next = Math.max(this.next, this.ctx.currentTime) + .5; this.echo.delayTime.setTargetAtTime(.75 * 60 / this.song.bpm, this.next, .05); } this.onSong?.(this.song); }
   // The next darkwave song. When one is skipped it starts at once; otherwise there is a breath between them.
-  skip(gap = .35) { this.no = (this.no + 1) % SONGS.length; this.step = this.bar = 0; if (this.ctx) { this.next = Math.max(this.next, this.ctx.currentTime) + gap; this.echo.delayTime.setTargetAtTime(.75 * 60 / this.song.bpm, this.next, .05); } this.onSong?.(this.song); }
-  start(ctx, out) { if (this.ctx) return; this.ctx = ctx; const g = this.out = ctx.createGain(), lp = ctx.createBiquadFilter(), comp = ctx.createDynamicsCompressor(); lp.type = 'lowpass'; lp.frequency.value = this.track === 'dark' ? 8200 : 5200; g.gain.value = 0; comp.threshold.value = -20; g.connect(lp).connect(comp).connect(out);
+  skip(gap = .35) { if (this.fest) { this.xno = (this.xno + 1) % this.list.length; this.tint(); } else this.no = (this.no + 1) % SONGS.length; this.step = this.bar = 0; if (this.ctx) { this.next = Math.max(this.next, this.ctx.currentTime) + gap; this.echo.delayTime.setTargetAtTime(.75 * 60 / this.song.bpm, this.next, .05); } this.onSong?.(this.song); }
+  start(ctx, out) { if (this.ctx) return; this.ctx = ctx; const g = this.out = ctx.createGain(), lp = ctx.createBiquadFilter(), comp = ctx.createDynamicsCompressor(); lp.type = 'lowpass'; lp.frequency.value = this.now === 'lounge' ? 5200 : 8200; g.gain.value = 0; comp.threshold.value = -20; g.connect(lp).connect(comp).connect(out);
     const n = ctx.sampleRate * 2.2, b = ctx.createBuffer(2, n, ctx.sampleRate); for (let c = 0; c < 2; c++) { const x = b.getChannelData(c); for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2); } const v = ctx.createConvolver(), vg = ctx.createGain(); v.buffer = b; vg.gain.value = .22; this.rev = ctx.createGain(); this.rev.connect(v).connect(vg).connect(g); const nb = this.nb = ctx.createBuffer(1, ctx.sampleRate * .3, ctx.sampleRate), y = nb.getChannelData(0); for (let i = 0; i < y.length; i++) y[i] = Math.random() * 2 - 1;
     // Chorus and echo for the darkwave guitar and strings, and a short bright room for its snare.
     this.cho = ctx.createGain(); this.cho.connect(g); this.cho.connect(this.rev); for (const [d, rate, pan] of [[.014, .6, -.7], [.021, .43, .7]]) { const dl = ctx.createDelay(.1), lfo = ctx.createOscillator(), a = ctx.createGain(), p = ctx.createStereoPanner(); dl.delayTime.value = d; lfo.frequency.value = rate; a.gain.value = .0035; p.pan.value = pan; lfo.connect(a).connect(dl.delayTime); lfo.start(); this.cho.connect(dl).connect(p); p.connect(g); p.connect(this.rev); }
@@ -45,21 +59,34 @@ export class Music {
     this.next = ctx.currentTime + .1; this.timer = setInterval(() => this.run(), 90); this.set(this.level); }
   // level: 1 in menus, lower on the course, 0 to stop
   set(l) { this.level = l; if (this.out) { const v = this.on ? l * .34 : 0; this.out.gain.cancelScheduledValues(this.ctx.currentTime); this.out.gain.setTargetAtTime(v, this.ctx.currentTime, .7); if (v > 0 && this.next < this.ctx.currentTime) this.next = this.ctx.currentTime + .08; } }
-  use(k) { if (k === this.track) return; this.track = k; this.step = this.bar = 0; if (this.lp) this.lp.frequency.value = k === 'dark' ? 8200 : 5200; if (this.ctx) this.next = this.ctx.currentTime + .4; }
+  use(k) { if (k === this.track) return; this.track = k; if (this.fest) return; this.step = this.bar = 0; this.tint(); if (this.ctx) this.next = this.ctx.currentTime + .4; }
   toggle(v) { this.on = v; this.set(this.level); }
   keys(m, t, d, g) { const c = this.ctx, o = c.createOscillator(), md = c.createOscillator(), mg = c.createGain(), a = c.createGain(), p = c.createStereoPanner(); o.frequency.value = hz(m); md.frequency.value = hz(m) * 2; mg.gain.setValueAtTime(hz(m) * 1.1 * g * 6, t); mg.gain.exponentialRampToValueAtTime(1, t + .7); md.connect(mg).connect(o.frequency); a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(g, t + .012); a.gain.exponentialRampToValueAtTime(g * .4, t + d * .5); a.gain.exponentialRampToValueAtTime(.0001, t + d + .5); p.pan.value = (m - 62) / 28; o.connect(a).connect(p); p.connect(this.out); p.connect(this.rev); o.start(t); md.start(t); o.stop(t + d + .6); md.stop(t + d + .6); }
   bass(m, t, d) { const c = this.ctx, o = c.createOscillator(), a = c.createGain(); o.type = 'triangle'; o.frequency.value = hz(m); a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(.34, t + .015); a.gain.exponentialRampToValueAtTime(.12, t + d * .8); a.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(a).connect(this.out); o.start(t); o.stop(t + d + .05); }
   hit(t, f, q, g, d, type = 'highpass') { const c = this.ctx, s = c.createBufferSource(), F = c.createBiquadFilter(), a = c.createGain(); s.buffer = this.nb; F.type = type; F.frequency.value = f; F.Q.value = q; a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(F).connect(a).connect(this.out); s.start(t); s.stop(t + d + .02); }
   kick(t) { const c = this.ctx, o = c.createOscillator(), a = c.createGain(); o.frequency.setValueAtTime(105, t); o.frequency.exponentialRampToValueAtTime(44, t + .11); a.gain.setValueAtTime(.42, t); a.gain.exponentialRampToValueAtTime(.0001, t + .26); o.connect(a).connect(this.out); o.start(t); o.stop(t + .28); }
-  run() { const c = this.ctx; if (c.state !== 'running' || !this.on || !this.level) { this.next = c.currentTime + .1; return; } while (this.next < c.currentTime + .32) { this.track === 'dark' ? this.dark(this.next) : this.play(this.next); this.step++; if (this.step === 8) { this.step = 0; this.bar++; } this.next += this.beat / 2; if (this.track === 'dark' && this.bar >= this.song.parts.length * 8) this.skip(this.beat * 4); } }
+  run() { const c = this.ctx; if (c.state !== 'running' || !this.on || !this.level) { this.next = c.currentTime + .1; return; } while (this.next < c.currentTime + .32) { this.sound(this.next); this.next += this.beat / 2; if (this.now !== 'lounge' && this.bar >= this.length) this.skip(this.beat * 4); } }
+  sound(t) { const k = this.now; k === 'dark' ? this.dark(t) : k === 'carol' ? this.carol(t) : this.play(t); if (++this.step >= this.steps) { this.step = 0; this.bar++; } }
+  bell(m, t, d, g, r = 1) { const c = this.ctx, a = c.createGain(), p = c.createStereoPanner(); a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(g, t + .004); a.gain.exponentialRampToValueAtTime(g * .3, t + .28 * r); a.gain.exponentialRampToValueAtTime(.0001, t + d + .9 * r); p.pan.value = Math.max(-.6, Math.min(.6, (m - 74) / 30)); a.connect(p); p.connect(this.out); p.connect(this.rev); for (const [k, v] of [[1, 1], [3.01, .22], [5.4, .07]]) { const o = c.createOscillator(), e = c.createGain(); o.frequency.value = hz(m) * k; e.gain.value = v; o.connect(e).connect(a); o.start(t); o.stop(t + d + .95 * r); } }
+  sleigh(t, g = .05) { for (const [d, k] of [[0, 1], [.022, .55], [.05, .35]]) { this.hit(t + d, 7400, 3.5, g * k, .09, 'bandpass'); this.hit(t + d, 10400, 5, g * k * .8, .07, 'bandpass'); } }
+  // The carols: bells and strings, a soft bass, and sleigh bells on the quick ones. Twice through, fuller the second time.
+  carol(t) {
+    const S = this.song, n = S.bars.length, B = S.bars[this.bar % n], two = this.bar >= n, s = this.step, E = this.beat / 2, N = S.n, half = 4, c = B.c[s >= half ? B.c.length - 1 : 0], soft = S.soft; if (this.bar >= 2 * n) { if (!s) [0, 4, 7, 12].forEach((k, i) => this.bell(72 + S.bars[n - 1].c[0].r + k - (S.bars[n - 1].c[0].r > 6 ? 12 : 0), t + i * .06, E * 6, .07)); return; }
+    for (const [q, m, d] of B.N) if (q === s) { this.bell(m + 12, t, E * d * .9, soft ? .13 : .165, soft ? 1.5 : 1); if (two) this.voice('triangle', m, t, E * d * .94, .10, { f: 3200, a: .03, r: .2, out: this.cho }); }
+    const near = (pc, lo) => lo + ((pc - lo) % 12 + 12) % 12; const strong = N === 6 ? s === 0 : s % 4 === 0;
+    if (strong || B.c.length > 1 && s === half) { this.bass(near(s && N === 8 && B.c.length < 2 ? c.t[2] : c.r, 36), t, E * (soft ? 5 : 2.4)); if (!s || B.c.length > 1) c.t.forEach(p => this.voice('sawtooth', near(p, 55), t, E * (N - s) * .97 * (B.c.length > 1 && !s ? half / N : 1), two ? .027 : .018, { f: 900, to: 1300, a: soft ? .35 : .12, r: .4, out: this.cho })); }
+    else if (!soft && s % 2 === 0) c.t.slice(0, 3).forEach((p, i) => this.keys(near(p, 60), t + i * .006, E * 1.1, .046)); if (soft || two) { const l = c.t, k = [0, 1, 2, 1, 2, 1, 2, 1][s % 8]; this.keys(near(l[k], 60) + (s % 4 === 2 ? 12 : 0), t, E * 2, soft ? .046 : .026); }
+    if (S.bells) { if (s % 2 === 0) this.sleigh(t, s % 4 ? .040 : .055); else if (two) this.sleigh(t, .022); if (two && (N === 8 ? s === 2 || s === 6 : s === 2 || s === 4)) this.hit(t, 3800, .6, .028, .09); if (two && strong && !s) this.kick(t); }
+  }
   // One filtered oscillator note: the building block of the darkwave sounds.
   voice(type, m, t, d, g, { det = 0, f = 2000, to = f, q = .7, a = .005, r = .08, out = this.out } = {}) { const c = this.ctx, o = c.createOscillator(), F = c.createBiquadFilter(), A = c.createGain(); o.type = type; o.frequency.value = hz(m); o.detune.value = det; F.type = 'lowpass'; F.Q.value = q; F.frequency.setValueAtTime(f, t); if (to !== f) F.frequency.exponentialRampToValueAtTime(to, t + Math.min(d, .5)); A.gain.setValueAtTime(0, t); A.gain.linearRampToValueAtTime(g, t + a); A.gain.setTargetAtTime(g * .7, t + a, d * .5); A.gain.setTargetAtTime(0, t + d, r / 3); o.connect(F).connect(A).connect(out); o.start(t); o.stop(t + d + r * 2); }
   tom(t, f, g = .34) { const c = this.ctx, o = c.createOscillator(), a = c.createGain(); o.frequency.setValueAtTime(f * 1.5, t); o.frequency.exponentialRampToValueAtTime(f, t + .07); a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(.0001, t + .28); o.connect(a); a.connect(this.out); a.connect(this.rev); o.start(t); o.stop(t + .3); }
   dark(t) {
-    const S = this.song, F = S.feel, E = this.beat / 2, [chords, line, who, high] = S.parts[Math.min(S.parts.length - 1, Math.floor(this.bar / 8))], b = this.bar % 8, s = this.step, [root, ...nt] = chords[b], has = k => who.includes(k), fill = b === 7 && has('d') && s >= 4;
+    const S = this.song, F = S.feel, E = this.beat / 2, [chords, line, who, high] = S.parts[Math.min(S.parts.length - 1, Math.floor(this.bar / 8))], b = this.bar % 8, s = this.step, [root, ...nt] = chords[b], has = k => who.includes(k), fill = b === 7 && has('d') && s >= this.steps - 4, bar = this.steps;
     const third = nt.slice(0, 3).map(x => x % 12).includes((root + 3) % 12) ? 3 : 4, low = (m, at, d, g, f = 1500) => { this.voice('sawtooth', m, at, d, g, { f, to: 380, q: 3, r: .05 }); this.voice('square', m, at, d, g * .42, { f: 700, r: .05 }); };
     if (has('b')) {
       if (F === 'pulse') for (const h of [0, 1]) { const q = s * 2 + h, m = root + (q % 4 === 2 ? 12 : q === 13 ? 7 : 0), at = t + h * E / 2, f = 1150 + 450 * Math.sin((b * 16 + q) / 128 * Math.PI); if (q % 4) this.voice('sawtooth', m, at, E * .40, .16, { f, to: 380, q: 3, r: .05 }); else low(m, at, E * .40, .17, f); }
+      else if (F === 'three') { const add = [0, null, 7, 0, 12, 7][s]; if (add !== null) low(root + add, t, E * (s ? .8 : 1.6), s ? .14 : .19, 1300); }
       else if (F === 'march') { const add = [0, null, 0, 0, 7, null, 12, 7][s]; if (add !== null) low(root + add, t, E * (s === 0 ? 1.7 : .9), .17, 1000); }
       else if (F === 'rush') low(root + (s % 2 ? 12 : 0) + (b % 4 === 3 && s > 5 ? third : 0), t, E * .72, s % 2 ? .13 : .18, 1700);
       else { const add = b % 2 ? [0, 0, 0, 0, 12, 0, 7, third][s] : [0, 0, 0, 0, 0, 0, 7, 12][s], g = s % 2 ? .15 : .19; low(root + add, t, E * .82, g); }
@@ -68,6 +95,7 @@ export class Music {
     if (has('d')) {
       const thump = () => { this.kick(t); this.hit(t, 3200, .8, .05, .012, 'bandpass'); };
       if (F === 'pulse') { if (s % 2 === 0) thump(); if ((s === 2 || s === 6) && !fill) this.snare(t); if (fill && s > 5) { this.snare(t); this.snare(t + E / 2); } if (s % 2) this.hit(t, 7600, .5, .055, .13); for (const h of [0, .5]) this.hit(t + h * E, 9500, .6, .020, .025); }
+      else if (F === 'three') { if (s === 0 || s === 3 && b % 2) thump(); if ((s === 2 || s === 4) && !fill) s === 4 ? this.snare(t) : this.hit(t, 1900, .6, .08, .1, 'bandpass'); if (fill) this.tom(t, [180, 150, 120, 95][s - 2]); this.hit(t, 9000, .6, s % 2 ? .020 : .036, .035); }
       else if (F === 'march') { if (s === 0 || s === 5) thump(); if (s === 4) this.snare(t); if (fill) this.tom(t, [180, 150, 120, 95][s - 4]); else if (s === 3 || s === 6 || s === 7) this.tom(t, s === 6 ? 96 : 128, .24); this.hit(t, 9000, .6, s % 2 ? .016 : .030, .04); }
       else if (F === 'rush') { if (s === 0 || s === 3 || s === 5 && b % 2) thump(); if ((s === 2 || s === 6) && !fill) this.snare(t); if (fill) this.snare(t); this.hit(t, 9000, .6, s % 2 ? .024 : .042, .03); if (s === 7 && b % 2) this.hit(t, 7800, .5, .05, .16); }
       else { if ((!fill || s === 4) && (s === 0 || s === 4 || s === (b % 2 ? 5 : 3))) thump(); if ((s === 2 || s === 6) && !fill) this.snare(t); if (fill) this.tom(t, [190, 160, 130, 100][s - 4]); this.hit(t, 9000, .6, s % 2 ? .030 : .042, .035); if (s % 2) this.hit(t + E / 2, 9500, .6, .016, .025); if (s === 7 && b % 4 === 1) this.hit(t, 7800, .5, .05, .22); }
@@ -76,7 +104,8 @@ export class Music {
     if (has('t')) { if (s === 0 || s === 3 || s === 6) this.tom(t, s === 3 ? 124 : 92, .30); if (b % 4 === 3 && s === 7) this.tom(t, 150, .24); }
     if (has('a')) for (const h of [0, 1]) { const q = (s * 2 + h) % 8, m = nt[[0, 1, 2, 1, 3, 2, 1, 2][q]] + (q === 4 || q === 5 ? 12 : 0); this.voice('sawtooth', m, t + h * E / 2, E * .38, .026, { f: 1400 + 1500 * (b / 7), to: 700, q: 4, r: .07, out: this.cho }); }
     if (has('g')) { if (F === 'rush') { if (s % 2) nt.slice(0, 3).forEach((m, i) => this.voice('sawtooth', m, t + i * .006, E * .55, .024, { f: 3000, to: 1000, r: .10, out: this.cho })); } else { const m = nt[[0, 2, 1, 2, 3, 2, 1, 2][s]] + (s === 4 ? 12 : 0); this.voice('sawtooth', m, t, E * 1.5, .030, { f: 3400, to: 900, r: .25, out: this.cho }); this.voice('triangle', m, t, E * 1.5, .040, { f: 5000, r: .25, out: this.cho }); } }
-    if (has('p') && s === 0) nt.slice(0, 3).forEach((m, i) => [-9, 8].forEach(det => this.voice('sawtooth', m - (i === 2 ? 12 : 0), t, E * 7.6, has('d') ? .017 : .034, { det, f: has('d') ? 1300 : 900, to: has('d') ? 1700 : 1500, a: .22, r: .7, out: this.cho })));
+    if (has('p') && s === 0) nt.slice(0, 3).forEach((m, i) => [-9, 8].forEach(det => this.voice('sawtooth', m - (i === 2 ? 12 : 0), t, E * (bar - .4), has('d') ? .017 : .034, { det, f: has('d') ? 1300 : 900, to: has('d') ? 1700 : 1500, a: .22, r: .7, out: this.cho })));
+    if (has('j')) { if (s % 2 === 0) this.sleigh(t, s % 4 ? .034 : .048); else this.sleigh(t, .016); }
     if (has('h') && high) for (const [lb, ls, m, len] of high) if (lb === b && ls === s) { this.voice('sawtooth', m, t, E * len * .92, .085, { f: 2300, to: 800, q: 1.5, r: .12, out: this.cho }); this.voice('triangle', m, t, E * len * .92, .075, { f: 4000, r: .12, out: this.cho }); }
     if (has('l') && line) for (const [lb, ls, m, len] of line) if (lb === b && ls === s) { const soft = has('d') ? 1 : 1.7, d = E * len * .94;
       if (S.lead === 'glass') { this.voice('triangle', m, t, d, .085 * soft, { f: 6000, a: .03, r: .35, out: this.cho }); this.voice('sine', m + 12, t, d * .6, .022 * soft, { f: 9000, a: .01, r: .3, out: this.cho }); }

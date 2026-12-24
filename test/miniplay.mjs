@@ -6,7 +6,7 @@ const p = await b.page({ mobile: true, init: `if(!localStorage.getItem('tcg.sett
 const act = (a, v) => p.until(`(()=>{const e=document.querySelector('#ui [data-act="${a}"]${v ? `[data-v="${v}"]` : ''}:not([disabled])'); if(e){e.click();return true}})()`, 20000), text = () => p.eval(`document.querySelector('#ui').innerText.replace(/\\s+/g,' ')`);
 await act('quick'); if (out) await p.shot(out + '-golf.jpg'); await act('qkind', 'mini'); ok(/Windmill Gardens/.test(await text()) && !/Spectators|Breezy/.test(await text()), 'Play now offers mini golf'); if (out) await p.shot(out + '-menu.jpg');
 let shots = 0, bad = [], slow = 0;
-for (const id of ['mini-garden', 'mini-cove', 'mini-neon', 'mini-haunt']) {
+for (const id of ['mini-garden', 'mini-cove', 'mini-neon', 'mini-haunt', 'mini-xmas']) {
   await act('qmini', id); await act('qholes', '9'); await act('qstart'); await p.until(`play.state!=='idle' && play.f?.mini`, 30000);
   const r = await p.eval(`(async()=>{ const end=Date.now()+150000, W=[], seen=new Set(), shotsAt={}; let n=0, worst=0, k0; const T=[]; const G=world.r.info.memory;
     while (Date.now()<end && !/Play again/.test(document.querySelector('#ui').innerText)) {

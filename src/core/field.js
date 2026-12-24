@@ -245,5 +245,6 @@ const TREES = {
   heath:    { trees: [['pine', 6], ['oak', 2], ['maple', 1]], bush: 'heather', scrub: .09, fill: .11 },
   sandbelt: { trees: [['gum', 5], ['ti', 3], ['cypress', 1]], bush: 'scrub', scrub: .03, fill: .06 },
   med:      { trees: [['cork', 7], ['pine', 1]], bush: 'shrub', scrub: .012, fill: .07 },
+  snow:     { trees: [['fir', 1]], bush: 'shrub', scrub: 0, fill: .05 },
   links:    { trees: [['gorse', 1]], bush: 'gorse', scrub: .03, fill: 0 },
 };
