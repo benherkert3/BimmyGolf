@@ -2,7 +2,7 @@
 
 Each finished build that goes to the website and the shared Claude link gets an entry here.
 
-## v0.13 (soon)
+## v0.13 (24 December 2026, 6:21 am ET)
 
 A new golf screen, in three layouts you can choose from.
 
