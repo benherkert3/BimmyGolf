@@ -2,6 +2,18 @@
 
 Each finished build that goes to the website and the shared Claude link gets an entry here.
 
+## v0.13.1 (24 December 2026, 7:01 am ET)
+
+Fixes for the new golf screen.
+
+### Fixed
+- If a friend lost signal on their turn, the Carry on without them button could not be tapped.
+- In closest to the pin and long drive, long distances did not fit in the scores.
+- Messages about a prank or a lost signal could cover the ball.
+- The ball stays above the controls after you turn your phone or zoom back in.
+- Two players could get the same initials in the score circles.
+- The score for the round was missing on your first hole back after resuming a round, and at the start of the second round of a career event.
+
 ## v0.13 (24 December 2026, 6:21 am ET)
 
 A new golf screen, in three layouts you can choose from.
