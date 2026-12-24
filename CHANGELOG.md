@@ -2,7 +2,7 @@
 
 Each finished build that goes to the website and the shared Claude link gets an entry here.
 
-## v0.11 (soon)
+## v0.11 (24 December 2026, 2:08 am ET)
 
 Women golfers, a practice range, better looking courses, and a game that gets itself unstuck.
 
