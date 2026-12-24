@@ -4,23 +4,30 @@ import { Actor } from './render/actor.js';
 import { Rivals, COLOURS } from './render/rivals.js';
 import { LEVELS } from './play.js';
 import { nextUp, honours, decided } from './core/match.js';
-import { HOLED, OPEN } from './core/shots.js';
+import { HOLED, OPEN, PICKED, TAPIN } from './core/shots.js';
 import { vapes } from './core/looks.js';
 import { audio } from './audio.js';
 import * as Con from './core/contest.js';
+import * as Bets from './core/bets.js';
 const $ = s => document.querySelector(s), IDLE = ['cane', 'both', 'pocket', 'easy'];
 const fresh = p => ({ strokes: 0, done: false, ball: p, stats: { fw: null, gir: false, putts: 0, drive: 0 }, seen: 0, recs: [] });
 export class Party {
   // o: { players: [{ id, name, look, level, kind: 'me' | 'far' | 'ghost', holes? }], order: 'shot' | 'hole' | 'together', game, handoff(p, go), onHole(), onChange(), send(state), resume }
   constructor(play, o) {
-    Object.assign(this, o); this.play = play; this.w = play.w; this.hud = play.hud; this.me = this.players.filter(p => p.kind === 'me'); this.cards = this.players.map(p => p.card = p.card || []); this.rivals = new Rivals(this.w, $('#names')); this.players.forEach((p, i) => { p.i = i; p.colour = COLOURS[i % 4]; this.rivals.add(p.id, p.name, p.colour); }); this.last = null; this.own = this.w.golfer; this.contest = Con.isContest(this.game) ? this.game : null; if (this.contest) this.rivals.add('mark', '', '#7dffc0');
+    Object.assign(this, o); this.play = play; this.w = play.w; this.hud = play.hud; this.me = this.players.filter(p => p.kind === 'me'); this.cards = this.players.map(p => p.card = p.card || []); this.players.forEach(p => p.side ??= []); this.rivals = new Rivals(this.w, $('#names')); this.players.forEach((p, i) => { p.i = i; p.colour = COLOURS[i % 4]; this.rivals.add(p.id, p.name, p.colour); }); this.last = null; this.own = this.w.golfer; this.contest = Con.isContest(this.game) ? this.game : null; if (this.contest) this.rivals.add('mark', '', '#7dffc0');
   }
   async ready() { // build everyone before the first tee
     const real = this.players.filter(p => p.kind !== 'ghost' && (this.order !== 'together' || p.kind === 'me')); await Promise.all(real.map(async p => { const g = p.g = new Golfer(p.look, { fine: this.w.quality > 1 && real.length < 3 }); g.g.visible = false; this.w.scene.add(g.g); await g.ready; }));
     $('#party').hidden = false; $('#btnTalk').hidden = !this.talk; this.board();
   }
+  // ---- play money
+  money(n = this.k + (this.sheet && this.allIn ? 1 : 0)) { return Bets.settle(this.cards, this.players.map(p => p.side), this.bet || 0, n); }
+  // Double or nothing: offered once a hole, on a putt of five feet or more.
+  canCall() { const P = this.play, p = this.up || this.me[0]; return !!this.bet && !this.contest && !this.over && P.state === 'aim' && P.putting && p?.kind === 'me' && !p.side[this.k] && P.dist > 1.5 && this.players.some(q => q !== p && !q.gone); }
+  call() { const p = this.up || this.me[0]; if (!this.canCall()) return; p.call = !p.call; this.say(p.call ? `Hole it and everyone pays you ${Bets.cash(this.bet)}. Miss and you pay them.` : null, 4200); return p.call ? p : null; }
+  betBtn() { const e = $('#btnBet'), p = this.up || this.me[0], on = this.canCall(), k = `${on} ${!!p?.call}`; if (this.bk === k) return; this.bk = k; e.hidden = !on; e.textContent = p?.call ? `On for ${Bets.cash(this.bet)}` : 'Double or nothing'; e.setAttribute('aria-pressed', !!p?.call); }
   end() {
-    if (this.ended) return; this.ended = true; clearTimeout(this.tm); clearInterval(this.poll); this.rivals.clear(); this.w.swap(this.own); this.own.g.visible = false; for (const p of this.players) if (p.g) { this.w.cast = this.w.cast.filter(q => q !== p.g); this.w.scene.remove(p.g.g); p.g.dispose(); } for (const p of this.players) { clearTimeout(p.sayT); if (p.guest) { this.w.leave(p.guest); p.guest = null; } } $('#party').hidden = $('#turn').hidden = true;
+    if (this.ended) return; this.ended = true; clearTimeout(this.tm); clearInterval(this.poll); this.rivals.clear(); this.w.swap(this.own); this.own.g.visible = false; for (const p of this.players) if (p.g) { this.w.cast = this.w.cast.filter(q => q !== p.g); this.w.scene.remove(p.g.g); p.g.dispose(); } for (const p of this.players) { clearTimeout(p.sayT); if (p.guest) { this.w.leave(p.guest); p.guest = null; } } $('#party').hidden = $('#turn').hidden = $('#btnBet').hidden = true;
   }
   get k() { return this.play.k; }
   hole(play) {
@@ -48,7 +55,7 @@ export class Party {
   rest(p) { if (!p.g) return; p.g.g.visible = false; this.w.cast = this.w.cast.filter(q => q !== p.g); }
   // ---- shots from this device
   launched(r) { const p = this.up || this.me[0]; if (this.order === 'together') p.st.strokes = this.play.strokes; this.share(); if (this.order === 'together') for (const g of this.players) if (g.kind === 'ghost') this.ghost(g, p.st.recs.length - 1); }
-  settled(r) { const p = this.up || this.me[0]; this.keep(p); this.share(); this.board(); }
+  settled(r) { const p = this.up || this.me[0]; this.keep(p); if (p.call) { p.call = false; const w = !!(r.flags & HOLED) && !(r.flags & (PICKED | TAPIN)); p.side[this.k] = w ? 1 : -1; const n = this.players.length > 2 ? ' from everyone' : ''; this.say(w ? `Double! ${p.name} takes another ${Bets.cash(this.bet)}${n}` : `Missed. ${p.name} pays ${Bets.cash(this.bet)}${n ? ' to everyone' : ''}`, 3200); } this.share(); this.board(); }
   holed(h) { // called by the round when a local ball is finished
     const p = this.up || this.me[0]; this.keep(p); p.st.done = true; p.card[this.k] = h.strokes; (p.sheet ??= []).push(h); this.scored(p); this.share(); this.board(); const run = this.play.run; this.play.later(() => { if (this.ended || this.play.run !== run) return; this.w.focus = null; this.w.nearHint = undefined; this.turn(); }, this.contest ? 2100 : h.strokes < h.par ? 3600 : 2300);
   }
@@ -56,7 +63,7 @@ export class Party {
   scored(p) { const v = p.card[this.k]; if (this.contest && v < (this.top?.v ?? Con.MISS)) this.top = { v, name: p.name, ball: { ...p.st.ball } }; }
   ghost(g, n) { const r = g.st.recs[n]; if (!r) return; const from = n ? g.st.recs[n - 1].next : this.play.f.teePos; g.st.strokes = r.strokes; g.st.ball = { ...r.next }; if (r.flags & HOLED) { g.st.done = true; g.card[this.k] = r.strokes; } this.rivals.fly(g.id, r, from, () => this.board()); }
   // ---- shots from other devices. n: { k, card, recs }
-  heard(id, n) { const p = this.players.find(q => q.id === id && q.kind === 'far'); if (!p || this.ended || !n) return; p.net = n; p.gone = p.away = false; for (let i = 0; i < (this.play.k || 0); i++) p.card[i] ??= n.card[i] ?? null; /* holes they finished while out of touch */ if (p.st) { if (this.order === 'together') this.absorb(p, false); else if (this.wait === p) this.follow(p); if (this.sheet) this.onChange?.(); this.board(); } }
+  heard(id, n) { const p = this.players.find(q => q.id === id && q.kind === 'far'); if (!p || this.ended || !n) return; p.net = n; if (n.side) { const s = n.side[this.play.k || 0]; if (this.bet && s && !p.side[this.play.k || 0] && this.k !== undefined) this.hud.toast(s > 0 ? `${p.name} called double or nothing, and holed it` : `${p.name} called double or nothing, and missed`); p.side = n.side; } p.gone = p.away = false; for (let i = 0; i < (this.play.k || 0); i++) p.card[i] ??= n.card[i] ?? null; /* holes they finished while out of touch */ if (p.st) { if (this.order === 'together') this.absorb(p, false); else if (this.wait === p) this.follow(p); if (this.sheet) this.onChange?.(); this.board(); } }
   apply(p, r) { const f = this.play.f; p.st.strokes = r.strokes; p.st.ball = { x: r.next.x, z: r.next.z, y: f.height(r.next.x, r.next.z) }; p.st.seen = p.st.recs.indexOf(r) + 1; if (r.flags & HOLED) { p.st.done = true; p.card[this.k] = this.contest ? Con.mark(this.contest, f, r.next, r.flags) : r.strokes; this.scored(p); } }
   // They have already moved on: take their score for this hole as it stands.
   passed(p) { const n = p.net; if (!n || p.st.done) return p.st.done; if (n.k > this.k || n.over) { const v = n.card[this.k]; p.st.done = true; p.card[this.k] = v ?? (this.contest ? Con.MISS : this.play.h.par + 5); p.st.strokes = p.card[this.k]; return true; } return false; }
@@ -87,9 +94,9 @@ export class Party {
   get allIn() { return this.players.every(p => p.gone || p.st.done || this.passed(p)); }
   get complete() { return this.k >= this.play.o.holes.length - 1 || decided(this.game, this.cards, this.play.o.holes.length); }
   next() { const P = this.play; this.sheet = false; if (this.complete) return true; P.k++; P.hole(); return false; }
-  share(over) { if (!this.send) return; const m = this.me[0]; this.send({ k: this.k, card: m.card, recs: m.st.recs, over: !!over }); }
+  share(over) { if (!this.send) return; const m = this.me[0]; this.send({ k: this.k, card: m.card, side: m.side, recs: m.st.recs, over: !!over }); }
   // ---- on screen
-  tick(dt) { if (this.pop && ((this.pop.t -= dt) < 0 || this.sheet || !['aim', 'wait', 'paused'].includes(this.play.state))) this.pop.off(); this.rivals.tick(dt); this.rivals.draw(this.play.state === 'swing' || this.play.state === 'intro' || this.sheet); }
+  tick(dt) { this.betBtn(); if (this.pop && ((this.pop.t -= dt) < 0 || this.sheet || !['aim', 'wait', 'paused'].includes(this.play.state))) this.pop.off(); this.rivals.tick(dt); this.rivals.draw(this.play.state === 'swing' || this.play.state === 'intro' || this.sheet); }
   say(t, ms) { const e = $('#turn'); clearTimeout(this.st); e.hidden = !t; if (t) { e.textContent = t; if (ms) this.st = setTimeout(() => e.hidden = true, ms); } }
-  board() { const e = $('#plates'), pars = this.play.o?.holes?.map(i => this.play.o.course.holes[i].par) || []; e.replaceChildren(...this.players.map(p => { const d = document.createElement('div'), s = p.card.reduce((a, v, k) => v == null ? a : a + v - pars[k], 0), n = document.createElement('span'), b = document.createElement('b'), i = document.createElement('i'); i.style.background = p.colour; n.textContent = p.name; const top = this.contest && Con.best(p.card); b.textContent = this.contest ? top < Con.MISS ? Con.text(this.contest, top) : '\u2013' : s ? (s > 0 ? '+' : '\u2212') + Math.abs(s) : 'E'; d.append(i, n, b); if (p.says) { const q = document.createElement('q'); q.textContent = p.says; d.prepend(q); } d.className = (p === this.up && !this.sheet && this.order !== 'together' ? 'up' : '') + (p.gone ? ' gone' : p.away ? ' away' : ''); return d; })); }
+  board() { const e = $('#plates'), till = this.bet && this.players[0].st ? this.money().total : null, pars = this.play.o?.holes?.map(i => this.play.o.course.holes[i].par) || []; e.replaceChildren(...this.players.map(p => { const d = document.createElement('div'), s = p.card.reduce((a, v, k) => v == null ? a : a + v - pars[k], 0), n = document.createElement('span'), b = document.createElement('b'), i = document.createElement('i'); i.style.background = p.colour; n.textContent = p.name; const top = this.contest && Con.best(p.card); b.textContent = this.contest ? top < Con.MISS ? Con.text(this.contest, top) : '\u2013' : s ? (s > 0 ? '+' : '\u2212') + Math.abs(s) : 'E'; d.append(i, n, b); if (till) { const m = document.createElement('small'); m.textContent = Bets.signed(till[p.i]); m.className = till[p.i] > 0 ? 'won' : till[p.i] < 0 ? 'lost' : ''; d.append(m); } if (p.says) { const q = document.createElement('q'); q.textContent = p.says; d.prepend(q); } d.className = (p === this.up && !this.sheet && this.order !== 'together' ? 'up' : '') + (p.gone ? ' gone' : p.away ? ' away' : ''); return d; })); }
 }

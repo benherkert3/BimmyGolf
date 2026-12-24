@@ -1,6 +1,6 @@
 // Head-to-head records against the people you play online. Each browser has its own lasting tag, shared only inside a game, so
 // a friend who changes name or golfer is still the same friend.
-export const PHRASES = ['Nice shot', 'Good good?', 'Get in the hole!', 'Lucky bounce', 'My grandma hits it further', 'You still in the trees?', 'That\'s a snowman', 'Don\'t choke', 'Pay up', 'Rent free', 'Six seven!', 'Fore!'];
+export const PHRASES = ['Nice shot', 'Good good?', 'Get in the hole!', 'Lucky bounce', 'My grandma hits it further', 'You still in the trees?', 'That\'s a snowman', 'Don\'t choke', 'Pay up', 'Rent free', 'Six seven!', 'Fore!', 'Double or nothing!'];
 export const MOVES = [['griddy', 'Griddy'], ['sixseven', 'Six seven'], ['justice', 'Orange justice'], ['floss', 'Floss'], ['carlton', 'Carlton'], ['cabbage', 'Cabbage patch'], ['flex', 'Flex'], ['laugh', 'Laugh'], ['clap', 'Slow clap'], ['kiss', 'Blow a kiss'], ['shrug', 'Shrug'], ['tongue', 'Tongue out']];
 export const myTag = store => { let t = store.get('rid', null); if (typeof t !== 'string' || t.length < 8) { t = 'r' + Array.from(crypto.getRandomValues(new Uint8Array(11)), b => (b % 36).toString(36)).join(''); store.set('rid', t); } return t; };
 // One finished round between two players. d: by how much I won (negative: lost). unit: what it was counted in.
@@ -10,6 +10,9 @@ export function note(all, rid, name, d, unit, go, o = {}, t = Date.now()) { // o
 }
 // A finished cup night between two players: d above 0 when I came out ahead.
 export function cupNote(all, rid, name, d, id) { const r = all[rid] ??= { n: name, w: 0, l: 0, t: 0, s: 0, log: [], at: Date.now() }; if (r.cup === id) return r; r.cup = id; r.cups ??= [0, 0]; if (d) r.cups[d > 0 ? 0 : 1]++; return r; }
+// Play money won from (or lost to) one player, over every game.
+export function purse(all, rid, name, v, go) { const r = all[rid] ??= { n: name, w: 0, l: 0, t: 0, s: 0, log: [], at: Date.now() }; if (r.paid === go) return r; r.paid = go; r.cash = (r.cash || 0) + v; return r; }
+export const wallet = r => r.cash ? `You are $${Math.abs(r.cash)} ${r.cash > 0 ? 'up' : 'down'}` : '';
 export const cups = r => r.cups?.some(Boolean) ? `Cup nights ${r.cups[0]}\u2013${r.cups[1]}` : '';
 const many = (n, u) => `${n} ${u}${n === 1 ? '' : u === 'hole' || u === 'skin' || u === 'shot' ? 's' : ''}`;
 export const tally = r => `${r.w}\u2013${r.l}${r.t ? `\u2013${r.t}` : ''}`;
