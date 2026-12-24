@@ -1,7 +1,10 @@
 // Playing without a signal, and living on the home screen. Only the website can do this; Claude's own page blocks it.
+export const SITE = 'https://benherkert3.github.io/BimmyGolf/';
 const CACHE = 'courses-1', has = 'serviceWorker' in navigator && 'caches' in self && !self.claude; let prompt = null, busy = null;
 export const can = has && import.meta.env.PROD, ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1, installed = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; dispatchEvent(new Event('installable')); }); addEventListener('appinstalled', () => { prompt = null; dispatchEvent(new Event('installable')); });
+// A phone or tablet that has not got the game on its home screen yet. app: opened inside some other app, which cannot add it.
+export const phone = ios || /Android/i.test(navigator.userAgent), app = ios ? !/Safari\//.test(navigator.userAgent) : /; wv\)/.test(navigator.userAgent), claude = !!self.claude || /claude/.test(location.hostname);
 export const askable = () => !!prompt; export async function install() { const p = prompt; if (!p) return false; prompt = null; await p.prompt(); return (await p.userChoice)?.outcome === 'accepted'; }
 export async function start() {
   if (!can) return; try { (await navigator.serviceWorker.register('./sw.js')).update().catch(() => { }); await navigator.serviceWorker.ready; const c = await caches.open(CACHE); // the first visit loads a course before the helper is running: keep that one too

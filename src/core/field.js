@@ -248,5 +248,6 @@ const TREES = {
   sandbelt: { trees: [['gum', 5], ['ti', 3], ['cypress', 1]], bush: 'scrub', scrub: .03, fill: .06 },
   med:      { trees: [['cork', 7], ['pine', 1]], bush: 'shrub', scrub: .012, fill: .07 },
   snow:     { trees: [['fir', 1]], bush: 'shrub', scrub: 0, fill: .05 },
+  neon:     { trees: [['saguaro', 6], ['scrub', 5], ['ti', 1]], bush: 'scrub', scrub: .03, fill: .02 },
   links:    { trees: [['gorse', 1]], bush: 'gorse', scrub: .03, fill: 0 },
 };

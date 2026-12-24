@@ -35,7 +35,7 @@ export class Play {
   }
   intro() { // fly from the green back to the tee
     this.state = 'intro'; this.t = 0; this.hud.show(false); this.hud.intro(this); this.w.placeBall({ ...this.ball, y: this.ball.y + .02 }); this.w.golfer.g.visible = false; if (this.pal) this.pal.g.visible = false; const f = this.f, L = f.line, seg = [0]; for (let i = 1; i < L.length; i++) seg.push(seg[i - 1] + Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1]));
-    this.along = q => { const d = clamp(q) * seg.at(-1); let i = 1; while (i < seg.length - 1 && seg[i] < d) i++; const u = (d - seg[i - 1]) / (seg[i] - seg[i - 1] || 1); return [lerp(L[i - 1][0], L[i][0], u), lerp(L[i - 1][1], L[i][1], u)]; }; this.tour = f.course.id === 'northpole' && !this.quick && (f.hole.n === 1 || f.hole.n === 10) ? 5.4 : 0; this.tour ? this.townCam(0) : this.introCam(0); this.w.snap();
+    this.along = q => { const d = clamp(q) * seg.at(-1); let i = 1; while (i < seg.length - 1 && seg[i] < d) i++; const u = (d - seg[i - 1]) / (seg[i] - seg[i - 1] || 1); return [lerp(L[i - 1][0], L[i][0], u), lerp(L[i - 1][1], L[i][1], u)]; }; this.tour = ['northpole', 'neonmesa'].includes(f.course.id) && !this.quick && (f.hole.n === 1 || f.hole.n === 10) ? 5.4 : 0; this.tour ? this.townCam(0) : this.introCam(0); this.w.snap();
   }
   // Christmas Town gets a flyover of its own before each nine.
   townCam(q) { const f = this.f, e = smooth(0, 1, q), a = lerp(2.5, .55, e) - f.heading, r = lerp(118, 46, e), [x, z] = f.toLocal(0, 0), y = f.pin.y; this.w.want(V(x + Math.sin(a) * r, Math.max(y, 40) + lerp(46, 15, e), z + Math.cos(a) * r), V(x, Math.max(y, 40) + 9, z), 3); }

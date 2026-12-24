@@ -7,17 +7,17 @@ import { FACES, TAUNTS, DANCES, BASE } from './render/actor.js';
 import { BIMMY, HERK, fix } from './core/looks.js';
 import { move } from './core/special.js'; import { trophy } from './render/trophy.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), pick = a => a[Math.floor(Math.random() * a.length)], tall = () => innerWidth < innerHeight;
-const SNOWY = ['northpole', 9, 'snow', -1], VIEWS = [['pebble', 6, 'evening'], ['augusta', 11, 'morning'], ['sawgrass', 16, 'morning']];
+const AWAY = { northpole: ['northpole', 9, 'snow', -1], neonmesa: ['neonmesa', 9, 'neon', -1] }, VIEWS = [['pebble', 6, 'evening'], ['augusta', 11, 'morning'], ['sawgrass', 16, 'morning']];
 export class Stage {
   constructor(world) { this.w = world; this.on = false; this.mode = 'pair'; this.spin = 0; this.zoom = 'body'; this.bind(); this.names = [BIMMY, HERK].map(l => { const b = document.createElement('button'); b.className = 'nametag'; b.innerHTML = `<span>${l.name}</span>`; b.setAttribute('aria-label', `See ${l.name}`); b.onclick = () => this.onName?.(l.id); document.body.append(b); return { b, x: null, y: 0 }; }); }
   // The end of a round with friends: everyone in a line, the winner in front dancing, the rest taking it badly.
-  podium(list, cup, snowy) { this.close(); this.group = list; this.cup = !!cup; this.away = snowy ? SNOWY : null; this.open('group'); } // Christmas rounds end in front of Christmas Town
+  podium(list, cup, id) { this.close(); this.group = list; this.cup = !!cup; this.away = AWAY[id === 'mini-xmas' ? 'northpole' : id] || null; this.open('group'); } // rounds on the invented courses end in front of their town
   // Load the backdrop once; later calls only change who is standing there.
   async open(mode = 'pair', look) { this.w.lens(false);
     this.mode = mode; if (look) this.look = look; if (this.on && this.away && mode !== 'group') this.close(); if (mode !== 'group') this.away = null; if (this.on) return this.cast(); this.on = true; const w = this.w; w.trailClear(); this.view ??= pick(VIEWS);
     try {
       // Without a signal, whichever backdrop is saved.
-      const turn = this.turns = (this.turns || 0) + 1; let c, at; for (const v of [this.away, this.view, ...VIEWS.filter(v => v !== this.view)]) { if (!v) continue; c = await loadCourse(v[0]).catch(() => null); if (!this.on || turn !== this.turns) return; if (c) { at = v; if (v !== SNOWY) this.view = v; break; } } if (!c) throw new Error('No backdrop'); const [, h, t, way = 1] = at; const f = this.f = new Field(c, c.holes[h]); w.load(f, t, { x: 2, z: 1 }); w.golfer.g.visible = false; w.golfer.actor = null; w.pre = null; w.hidePin = false; w.placeBall({ x: f.pin.x + 1.2, y: f.pin.y + .02, z: f.pin.z + 2 });
+      const turn = this.turns = (this.turns || 0) + 1; let c, at; for (const v of [this.away, this.view, ...VIEWS.filter(v => v !== this.view)]) { if (!v) continue; c = await loadCourse(v[0]).catch(() => null); if (!this.on || turn !== this.turns) return; if (c) { at = v; if (v !== this.away) this.view = v; break; } } if (!c) throw new Error('No backdrop'); const [, h, t, way = 1] = at; const f = this.f = new Field(c, c.holes[h]); w.load(f, t, { x: 2, z: 1 }); w.golfer.g.visible = false; w.golfer.actor = null; w.pre = null; w.hidePin = false; w.placeBall({ x: f.pin.x + 1.2, y: f.pin.y + .02, z: f.pin.z + 2 });
       const T = f.teePos, dx = f.pin.x - T.x, dz = f.pin.z - T.z, d = Math.hypot(dx, dz); this.u = [dx / d * way, dz / d * way]; this.c = V(T.x + this.u[0] * 1.5, 0, T.z + this.u[1] * 1.5); this.c.y = f.height(this.c.x, this.c.z); w.focus = this.c; w.nearHint = 2; w.plantGrass(this.c); this.snap = true; this.cast();
     } catch (e) { console.error(e); this.on = false; }
   }
