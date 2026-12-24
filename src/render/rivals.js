@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { CUP, DT } from '../core/physics.js';
 import { simFor } from '../core/mini.js';
 import { rng } from '../core/rng.js';
+import { gale } from '../core/chaos.js';
 export const COLOURS = ['#ffffff', '#ffb020', '#5cc8ff', '#ff7a9c'];
 const N = 260;
 export class Rivals {
@@ -16,7 +17,7 @@ export class Rivals {
   set(id, p) { const r = this.l.get(id); if (!r) return; r.b = null; r.q = []; r.at = p && { x: p.x, z: p.z, y: this.f.height(p.x, p.z) + .0213 }; r.m.visible = !!p; r.t.visible = false; r.e.hidden = !p; }
   // Fly a recorded shot. Several in a row are played one after another.
   fly(id, s, from, done, fx) { const r = this.l.get(id); if (!r) return; r.q.push({ s, from, done, fx }); if (!r.b) this.start(r); }
-  start(r) { const j = r.q.shift(); if (!j) return; const { s, from } = j, y = this.f.height(from.x, from.z); r.job = j; r.sim = simFor(this.f, { wind: this.wind, stimp: this.stimp, random: rng(s.seed) }); r.sim.phase?.(s.seed); r.sim.cup = CUP * s.cup; r.sim.fx = j.fx || null; r.b = { x: from.x, y: y + .02135, z: from.z, ...s.v, state: s.club === 'P' ? 'roll' : 'fly', t: 0 }; if (s.club === 'P') r.b.vy = 0; r.acc = 0; r.n = 0; r.wait = .9; r.m.visible = r.t.visible = true; r.e.hidden = false; }
+  start(r) { const j = r.q.shift(); if (!j) return; const { s, from } = j, y = this.f.height(from.x, from.z); r.job = j; r.sim = simFor(this.f, { wind: gale(s.hex, from, this.f.pin) || this.wind, stimp: this.stimp, random: rng(s.seed) }); r.sim.phase?.(s.seed); r.sim.cup = CUP * s.cup; r.sim.fx = j.fx || null; r.b = { x: from.x, y: y + .02135, z: from.z, ...s.v, state: s.club === 'P' ? 'roll' : 'fly', t: 0 }; if (s.club === 'P') r.b.vy = 0; r.acc = 0; r.n = 0; r.wait = .9; r.m.visible = r.t.visible = true; r.e.hidden = false; }
   tick(dt) {
     for (const r of this.l.values()) { const b = r.b; if (!b || (r.wait -= dt) > 0) continue; r.acc += dt * 1.35; let i = 0; while (r.acc > DT && (b.state === 'fly' || b.state === 'roll') && i++ < 90) { r.acc -= DT; r.sim.step(b); if (i % 8 === 0) this.trail(r, b); }
       if (b.state !== 'fly' && b.state !== 'roll') { const j = r.job; r.b = null; r.at = { x: b.x, y: b.y, z: b.z }; const n = j.s.next; if (b.state === 'holed') { r.m.visible = false; r.e.hidden = true; } else if (n) r.at = { x: n.x, z: n.z, y: this.f.height(n.x, n.z) + .0213 }; setTimeout(() => { if (!r.b) r.t.visible = false; }, 1500); j.done?.(); if (r.q.length) this.start(r); } else r.at = b; }

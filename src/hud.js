@@ -6,6 +6,7 @@ import { CONTESTS } from './core/contest.js';
 import { GROUND } from './render/palette.js';
 import { paint } from './render/mini.js';
 import { move } from './core/special.js';
+import { PRANKS } from './core/chaos.js';
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const speedOf = p => { const v = p.o.course.green * (p.f.wet ? .85 : 1); return v >= 12 ? 'Fast green' : v < 9.7 ? 'Slow green' : 'Green'; };
 export class Hud {
@@ -29,8 +30,12 @@ export class Hud {
     const al = allowedShots(p.club, p.lie); const seg = (k, l) => l.map(([v, n, on, dis]) => `<button data-v="${k}:${v}" aria-pressed="${on}" ${dis ? 'disabled' : ''}>${n}</button>`).join('');
     $('#shotPanel').innerHTML = p.putting ? '<p>Pull back for pace, flick through the ball.</p>' : `<div class="seg">${seg('shot', al.map(s => [s, SHOTS[s].name, p.shot === s]))}</div><div class="seg">${seg('shape', [[-1, 'Draw', p.shape === -1], [1, 'Fade', p.shape === 1]])}</div><div class="seg">${seg('loft', [[-1, 'Low', p.loft === -1], [1, 'High', p.loft === 1]])}</div>`;
     { const e = $('#btnSpecial'), n = p.specials, t = p.lit || move(p.w.golfer.look); e.hidden = !n && !p.lit; e.setAttribute('aria-pressed', !!p.lit); e.disabled = !!p.lit; e.title = move(p.w.golfer.look).about; e.firstChild.textContent = p.lit ? t.on : t.ask; e.lastChild.textContent = p.lit ? 'Next swing' : p.o.range ? 'No limit here' : `${n} left`; }
-    $('#btnShot').hidden = p.putting; $('#lie').textContent = p.f.mini ? 'Par ' + p.h.par : p.lie === 'green' ? speedOf(p) : SURF[p.lie].label; $('#stroke').textContent = p.o.contest ? `Ball ${p.k + 1} of ${p.o.holes.length}` : `Shot ${p.strokes + 1}`; const m = p.o.contest ? undefined : p.o.score?.(); $('#total').textContent = m === undefined ? '' : toPar(m); this.range(p);
+    this.hex(p); $('#btnShot').hidden = p.putting; $('#lie').textContent = p.f.mini ? 'Par ' + p.h.par : p.lie === 'green' ? speedOf(p) : SURF[p.lie].label; $('#stroke').textContent = p.o.contest ? `Ball ${p.k + 1} of ${p.o.holes.length}` : `Shot ${p.strokes + 1}`; const m = p.o.contest ? undefined : p.o.score?.(); $('#total').textContent = m === undefined ? '' : toPar(m); this.range(p);
   }
+  // The prank on this shot, for as long as it lasts.
+  hex(p) { const q = PRANKS[p.hex], e = $('#hexTag'); e.hidden = !q; if (q) { e.firstChild.textContent = q.hush || q.name; e.lastChild.textContent = q.tag; } }
+  gale(on) { $('.tr .wind').classList.toggle('gale', on); }
+  flash() { const e = $('#haze'); e.classList.remove('blast'); void e.offsetWidth; e.classList.add('blast'); setTimeout(() => e.classList.remove('blast'), 500); }
   update(p) {
     const c = p.club, full = maxCarry(c, p.attr, p.lie, p.shot) / YD, ft = p.dist * 3.281; $('#clubName').textContent = c.name; $('#clubYd').textContent = p.putting ? `Up to ${this.units === 'm' ? p.puttMax.toFixed(0) + ' m' : Math.round(p.puttMax * 3.281) + ' ft'}` : `${this.d(full)} carry`; const n = [p.shot !== 'full' && SHOTS[p.shot].name, p.shape < 0 ? 'Draw' : p.shape > 0 ? 'Fade' : 0, p.loft < 0 ? 'Low' : p.loft > 0 ? 'High' : 0].filter(Boolean).join(' '); $('#btnShot').textContent = n || 'Shot type';
     const up = Math.round(p.dh * (p.putting ? 39.4 : 3.281)), put = p.putting; $('#toPin').textContent = put || ft < 60 ? (this.units === 'm' ? p.dist.toFixed(1) + ' m' : Math.round(ft) + ' ft') : this.d(p.dist); $('#rise').textContent = Math.abs(up) < 1 ? 'level' : `${Math.abs(up)} ${put ? 'in' : 'ft'} ${up > 0 ? 'up' : 'down'}`;

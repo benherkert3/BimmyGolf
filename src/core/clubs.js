@@ -28,7 +28,7 @@ export const SHOTS = {
 };
 export const clubById = id => CLUBS.find(c => c.id === id);
 export const NEUTRAL = { power: 70, accuracy: 70, irons: 70, short: 70, putting: 70, recovery: 70 };
-export const powerScale = a => lerp(.78, 1.07, clamp(a.power / 100)) * (a.boost?.far ?? 1); // 74 = table distance
+export const powerScale = a => lerp(.78, 1.07, clamp(a.power / 100)) * (a.boost?.far ?? 1) * (a.drag ?? 1); // 74 = table distance
 const cache = new Map();
 export function speedForCarry(carryM, la, rpm, full) {
   const k = `${carryM.toFixed(1)}|${la.toFixed(3)}|${rpm | 0}`; if (cache.has(k)) return cache.get(k);

@@ -33,7 +33,7 @@ export class Sim {
   constructor(field, { wind = null, stimp = 10, firm = 1, cupScale = 1, random = Math.random } = {}) {
     const wet = !!field?.wet; if (wet) { stimp *= .85; firm *= .78; } this.drag = wet ? 1.22 : 1; // rain: slower greens, softer bounces, less run
     Object.assign(this, { f: field, wind, firm, random }); this.cup = CUP * cupScale;
-    this.fx = null; // a special in the air: through (trees), skip (off water, so many times), run (hot bounces)
+    this.fx = null; // a special in the air: through (trees), skip (off water, so many times), run (hot bounces), hop (a super ball)
     this.greenMu = 1.83 ** 2 / (2 * stimp * .3048) / G;
   }
   mu(s) { return s === 'green' ? this.greenMu : s === 'fringe' ? this.greenMu * 1.9 : SURF[s].mu * this.drag; }
@@ -112,7 +112,7 @@ export class Sim {
   bounce(b, s) {
     const S = SURF[s], [sx, sz] = this.f.slope(b.x, b.z, .6), n = 1 / Math.sqrt(1 + sx * sx + sz * sz), nx = -sx * n, ny = n, nz = -sz * n;
     const vn = b.vx * nx + b.vy * ny + b.vz * nz; if (vn >= 0) return null;
-    const i = -vn, e = (i < 20 ? .51 - .0375 * i + .0009 * i * i : .12) * S.e * (s === 'bunker' || s === 'path' ? 1 : this.firm);
+    const hop = s !== 'bunker' && this.fx?.hop, i = -vn, e = hop ? Math.min(.62, .36 * hop) * (i < 1.5 ? .5 : 1) : (i < 20 ? .51 - .0375 * i + .0009 * i * i : .12) * S.e * (s === 'bunker' || s === 'path' ? 1 : this.firm);
     let tx = b.vx - vn * nx, ty = b.vy - vn * ny, tz = b.vz - vn * nz;
     // Speed of the ball's underside across the turf, including spin.
     const ux = tx - R * (b.wy * nz - b.wz * ny), uy = ty - R * (b.wz * nx - b.wx * nz), uz = tz - R * (b.wx * ny - b.wy * nx), u = Math.hypot(ux, uy, uz);
@@ -122,7 +122,7 @@ export class Sim {
       b.wx -= q * (ny * dz - nz * dy); b.wy -= q * (nz * dx - nx * dz); b.wz -= q * (nx * dy - ny * dx);
     }
     // Turf gives way on steep, hard landings: soaks up forward pace too.
-    const soak = 1 - clamp(i / 30 + (i > .7 ? .13 : 0)) * (SURF[s].soak / this.firm) * (this.fx?.run && RUNS.has(s) ? 1 - this.fx.run : 1); tx *= soak; ty *= soak; tz *= soak;
+    const soak = 1 - clamp(i / 30 + (i > .7 ? .13 : 0)) * (SURF[s].soak / this.firm) * (this.fx?.run && RUNS.has(s) ? 1 - this.fx.run : 1) * (hop ? .6 : 1); tx *= soak; ty *= soak; tz *= soak;
     const out = i * e;
     b.vx = tx + nx * out; b.vy = ty + ny * out; b.vz = tz + nz * out;
     if (out < .35) { b.state = 'roll'; b.py = undefined; b.vy = 0; }
