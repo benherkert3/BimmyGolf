@@ -2,6 +2,24 @@
 
 Each finished build that goes to the website and the shared Claude link gets an entry here.
 
+## v0.14 (24 December 2026, 7:40 am ET)
+
+New menus, and a dark mode.
+
+### New
+- A new home screen. Bimmy and Herk stand in full view, and one big Play now button tees off with your last choices. Change opens the choices.
+- Dark mode. Choose Light, Dark or Match device in Settings or the pause menu. It covers every page and the controls on the golf screen.
+- Surprise me, on the Play now page, picks a course and the weather for you.
+
+### Better
+- Play now, hosting, pass and play, challenges and Settings are short lists now. Each row says what is chosen, and opens when you tap it.
+- Career pages are much shorter. The event and its buttons come first, and goals, bets, schedule, equipment, caddies, staff, milestones and results open when you want them.
+- Starting a career is one short page.
+- Golfers slide sideways, and the course is one card you tap to change.
+- The pause menu fits on one screen.
+- Play now asks before a new round takes the place of an unfinished one.
+- Map credits have their own page, linked from the bottom of the home screen.
+
 ## v0.13.1 (24 December 2026, 7:01 am ET)
 
 Fixes for the new golf screen.

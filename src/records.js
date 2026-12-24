@@ -1,5 +1,5 @@
 // Every finished round, career rounds too, and the bests that fall out of them.
-export const FORMATS = [[18, 'Full 18'], [9, 'Front 9'], [6, 'Closing 6'], [3, 'Closing 3']];
+export const FORMATS = [[18, 'Full 18'], [9, 'Front 9'], [6, 'Last 6'], [3, 'Last 3']];
 export const toRound = (card, o) => ({ t: Date.now(), g: o.look.id, n: o.look.name, c: o.course, f: card.length, h0: card[0].i, s: card.reduce((a, h) => a + h.strokes, 0), p: card.reduce((a, h) => a + h.strokes - h.par, 0), lv: o.level, card: card.map(h => [h.par, h.strokes, h.putts]), dr: Math.max(0, ...card.map(h => h.drive || 0)), fw: card.filter(h => h.fw).length, fn: card.filter(h => h.fw !== null).length, gr: card.filter(h => h.gir).length, ...(o.career ? { m: 1 } : {}) });
 // A career round can be any stretch of the course. It only competes with the full, front, or closing holes when it is exactly those.
 export const whole = (r, of = 18) => !r.m || r.h0 === (r.f === 9 ? 0 : of - r.f);

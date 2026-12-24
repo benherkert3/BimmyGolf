@@ -1,0 +1,27 @@
+// A row in a menu that says what is chosen, and opens to let you change it. One is open at a time, so every page stays short.
+import { svg } from './icons.js';
+const I = {
+  flag: '<path d="M6 21V3.500l12 4-12 4"/>', person: '<circle cx="12" cy="8" r="4"/><path d="M4.500 21c.6-4.500 3.400-7 7.500-7s6.900 2.500 7.500 7"/>', pals: '<circle cx="9" cy="8.500" r="3.500"/><path d="M2.500 20c.5-4 3-6 6.500-6s6 2 6.500 6M15.500 5.300a3.500 3.500 0 0 1 0 6.400M18 14.500c2 .8 3.200 2.600 3.500 5.500"/>',
+  bag: '<path d="M4 8h16v12H4zM9 8V5h6v3M4 13h16"/>', cup: '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H3.500c0 3 1.500 4.500 4 4.500M17 6h3.500c0 3-1.500 4.500-4 4.500M12 14v4M8 20.500h8"/>', sliders: '<path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.800"/><circle cx="9" cy="17" r="2.800"/>',
+  moon: '<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/>', sun: '<circle cx="12" cy="12" r="4.200"/><path d="M12 2.500v2.700M12 18.800v2.700M2.500 12h2.700M18.800 12h2.700M5.300 5.300l1.900 1.900M16.800 16.800l1.900 1.900M5.300 18.700l1.900-1.900M16.800 7.200l1.900-1.900"/>', clock: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>', dice: '<rect x="4" y="4" width="16" height="16" rx="3.500"/><path d="M8.500 8.500v.01M15.500 15.500v.01M12 12v.01M15.500 8.500v.01M8.500 15.500v.01" stroke-width="2.800"/>',
+  sound: '<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>', screen: '<rect x="6.500" y="2.800" width="11" height="18.400" rx="2.500"/><path d="M6.500 15h11"/>', rule: '<path d="M3 15.500L15.500 3 21 8.500 8.500 21zM7 11.500l2 2M10 8.500l2.500 2.500M13 5.500l2 2"/>', save: '<path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M4.500 20h15"/>', star: '<path d="M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z"/>',
+  help: '<circle cx="12" cy="12" r="8.500"/><path d="M9.600 9.600a2.500 2.500 0 1 1 3.400 2.300c-.7.300-1 .8-1 1.600M12 16.600v.01"/>', bomb: '<circle cx="10.500" cy="14.500" r="6.500"/><path d="M15 9.500l2.500-2.500M17.500 7c.6-2 2.400-2.600 3.500-1.600"/>', cash: '<rect x="2.500" y="6" width="19" height="12" rx="2.500"/><circle cx="12" cy="12" r="2.800"/>', club: '<path d="M16.500 3L9.800 17.500M9.800 17.500c-1.500-1.200-4.300-1-5.800.5-.6 1.600.6 3 2.300 3 1.900 0 3-1.500 3.500-3.500z"/>',
+  list: '<path d="M8.500 6.500H20M8.500 12H20M8.500 17.500H20M4 6.500v.01M4 12v.01M4 17.500v.01" stroke-width="2.400"/>', date: '<rect x="4" y="5.500" width="16" height="15" rx="2.500"/><path d="M4 10.500h16M8.500 3v4M15.500 3v4"/>', heart: '<path d="M12 20S3.500 15 3.500 9.200A4.600 4.600 0 0 1 12 6.700a4.600 4.600 0 0 1 8.500 2.500C20.500 15 12 20 12 20z"/>', news: '<path d="M4 5h13v14.500H6A2 2 0 0 1 4 17.500zM17 9h3v8.500a2 2 0 0 1-2 2M7.500 9h6M7.500 12.500h6M7.500 16h4"/>', shirt: '<path d="M8.500 4L3 7l2 4.500 2.500-1V20h9v-9.500l2.500 1L21 7l-5.500-3c-.6 1.500-1.800 2.300-3.500 2.300S9.100 5.500 8.500 4z"/>', map: '<path d="M4 6.500l5-2 6 2 5-2v13l-5 2-6-2-5 2zM9 4.500v13M15 6.500v13"/>', whistle: '<circle cx="9" cy="14.500" r="5"/><path d="M9 9.500h11.500v3.500h-6.700M9 6V3.500"/>', door: '<path d="M13.500 4H5v16h8.500M10 12h11M17.500 8.500L21 12l-3.500 3.500"/>',
+};
+export const icon = k => k[0] === '<' ? k : svg(I[k]);
+const DOWN = svg('<path d="M6 9.500l6 6 6-6"/>'), ON = svg('<path d="M9 5l7 7-7 7"/>');
+let open = '';
+export const tidy = h => { if (open && !h.includes(`id="opt-${open}"`)) open = ''; }; // a new page starts with every row shut
+export const only = k => { open = k; }; // which one starts open
+export const opt = (k, ic, name, value, body) => { const on = open === k; return `<div class="opt${on ? ' on' : ''}" id="opt-${k}"><button data-act="opt" data-v="${k}" aria-expanded="${on}">${icon(ic)}<b>${name}</b><span>${value}</span><i>${DOWN}</i></button><div class="in">${body}</div></div>`; };
+// The same row, going to a page of its own.
+export const go = (act, ic, name, value, v) => `<div class="opt"><button data-act="${act}"${v ? ` data-v="${v}"` : ''}>${icon(ic)}<b>${name}</b><span>${value}</span><i>${ON}</i></button></div>`;
+export const opts = (...l) => (l = l.filter(Boolean)).length ? `<div class="opts">${l.join('')}</div>` : '';
+export const named = (list, cur) => list.find(x => String(x[0]) === String(cur))?.[1] ?? '';
+export const say = (k, t) => { const e = document.getElementById('opt-' + k)?.querySelector('button>span'); if (e) e.textContent = t; };
+export function toggle(k) {
+  open = open === k ? '' : k; const was = document.getElementById('opt-' + k), y = was?.getBoundingClientRect().top;
+  for (const e of document.querySelectorAll('.opt[id]')) { const on = e.id === 'opt-' + open; e.classList.toggle('on', on); e.firstElementChild.setAttribute('aria-expanded', on); }
+  const box = was?.closest('.panel,.sheet .card') || document.querySelector('#ui'); if (!was || !box) return; box.scrollTop += was.getBoundingClientRect().top - y; // the row stays under the finger when one above it closes
+  if (open) { const r = was.getBoundingClientRect(), low = (document.querySelector('#ui .dock')?.getBoundingClientRect().top ?? innerHeight) - 10, high = (document.querySelector('#ui .bar')?.getBoundingClientRect().bottom ?? 0) + 8; if (r.bottom > low) box.scrollBy({ top: Math.min(r.bottom - low, r.top - high), behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }
+}
