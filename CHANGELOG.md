@@ -4,7 +4,36 @@ Each finished build that goes to the website and the shared Claude link gets an 
 
 ## v0.11 (soon)
 
-Draft.
+Women golfers, a practice range, better looking courses, and a game that gets itself unstuck.
+
+### New
+- Women golfers. Create one for Play now, online and everything with friends. They have their own build, hair, brows, lashes, lip colour and earrings.
+- Your own golfer chooses a special: pick any of the nine, whoever it belongs to.
+- Practice range, under Play now and in the clubhouse:
+  - A flag every 50 yards, from the tee, fairway, rough or sand.
+  - A short game corner and a putting green.
+  - Specials never run out here.
+  - The true distance of every club, next to what you average.
+  - Somebody drives round in the ball picker. You can hit it.
+- A stuck game now mends itself. If something breaks, play carries on from where your ball lies.
+- A round is saved after every shot, careers included. Close the game in the middle of a hole and pick it up on the same spot.
+- What's new: every version with its date and time, in Settings. After an update, a message shows what changed.
+- Settings can copy a problem report to paste in a message.
+
+### Better
+- Creator: grouped hair, more beards, belly size, patterns, a second colour and many more clothes, including dresses, skirts, sleeveless tops and black lapels.
+- Necks, collars, shoulders, arms and ears are rebuilt on everybody, and mouths sit a little lower.
+- Herk has a moustache and stubble. Stubble is easier to see.
+- Chalmers is taller, with a belly. Jason's suit is sharper, with satin lapels.
+- Courses: long grass that moves in the wind, flowers, rakes in the bunkers, benches, 150 yard posts, birds, hills on the horizon, and houses and hotels with real windows, doors and roofs.
+- Golfers shift their weight before a swing and lower their arms after it.
+
+### Changed
+- The spoken commentary is gone. The written captions after big shots stay, and can be turned off in Settings.
+
+### Fixed
+- The home screen message on phones no longer scrolls sideways.
+- A course that takes too long to load now says so and offers another try.
 
 ## v0.10.1 (24 December 2026, 12:40 am ET)
 

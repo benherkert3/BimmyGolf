@@ -189,10 +189,10 @@ export class Golfer {
     else {
       const s = this.sw, f = s.f; s.t += dt; let x = null; if (f) {
         f.t += dt; const u = f.t / f.hit; const D = f.put ? .62 : .55 + .40 * f.ext, pw = f.put ? 2.2 : 3.4; if (u < 1) { const a = Math.max(-2 * f.from, f.v0 * f.hit), b = Math.max(-3 * f.from, -f.ext * pw / D * f.hit), u2 = u * u, u3 = u2 * u; s.ph = f.from * (2 * u3 - 3 * u2 + 1) + a * (u3 - 2 * u2 + u) + b * (u3 - u2); s.lag = lerp(f.d0, 1, smooth(0, .45, u)); }
-        else { const v = clamp((f.t - f.hit) / D); s.lag = 1; s.ph = -f.ext * (1 - Math.pow(1 - v, pw)); if (v >= 1 && !f.put) { const r = 1 - Math.exp(-(f.t - f.hit - D) * 2); s.ph = -f.ext * (1 - .05 * r * r); this.emo = { squint: .5, browL: .2, browR: .2 }; } }
+        else { const v = clamp((f.t - f.hit) / D); s.lag = 1; s.ph = -f.ext * (1 - Math.pow(1 - v, pw)); if (v >= 1 && !f.put) { const r = 1 - Math.exp(-(f.t - f.hit - D) * 2); const q = smooth(.5, 2.1, f.t - f.hit - D); s.ph = -f.ext * (1 - .05 * r * r - .15 * q); /* the arms come down as the ball flies */ this.emo = { squint: .5, browL: .2, browR: .2 }; } }
       } else { // follow the finger on a critically damped spring, in small steps so it feels the same at any frame rate
         const w = 19, n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; for (let i = 0; i < n; i++) { s.v = (s.v || 0) + (w * w * (s.to - s.ph) - 2 * w * (s.v || 0)) * h; s.ph += s.v * h; } s.lag += (s.tl - s.lag) * (1 - Math.exp(-dt * 14));
-        if (Math.abs(s.ph) < .012 && s.to === 0 && s.lag < .05) { s.ph = s.v = s.lag = 0; const c = s.t % 7, put = this.kind === 'putter', w = (a, b) => c > a && c < b ? Math.sin((c - a) / (b - a) * Math.PI) ** 2 : 0; x = { br: Math.sin(s.t * 1.9), wag: put ? 0 : .13 * (w(1.2, 1.9) + w(1.9, 2.6)), look: w(3.6, 5.6) * .62 }; } }
+        if (Math.abs(s.ph) < .012 && s.to === 0 && s.lag < .05) { s.ph = s.v = s.lag = 0; const c = s.t % 7, put = this.kind === 'putter', w = (a, b) => c > a && c < b ? Math.sin((c - a) / (b - a) * Math.PI) ** 2 : 0; x = { br: Math.sin(s.t * 1.9), /* settling in: the weight rocks from foot to foot and the knees give a little */ sway: (Math.sin(s.t * 1.15) * .011 + Math.sin(s.t * 2.3 + 1) * .004) * smooth(0, 1.2, s.t) * (put ? .35 : 1), give: (Math.sin(s.t * 1.15 * 2 + .6) * .5 + .5) * .009 * smooth(0, 1.2, s.t) * (put ? .3 : 1), wag: put ? 0 : .13 * (w(1.2, 1.9) + w(1.9, 2.6)), look: w(3.6, 5.6) * .62 }; } }
       this.pose(s.ph, s.lag, x);
     }
     this.express(dt);
