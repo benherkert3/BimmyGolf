@@ -137,6 +137,14 @@ export class World {
   }
   // Camera helpers: set a wanted position and look point, then glide there.
   want(p, l, k = 5) { this.wp = p; this.wl = l; this.wk = k; }
+  // Get something ready before it is first seen: its shapes and graphics programs go to the graphics chip a piece at a time, a few
+  // milliseconds a frame, by drawing each piece into a tiny picture nobody sees. All at once it would freeze the game.
+  prepare(o) { o.traverse(m => { if (m.isMesh && m.geometry && !this.ahead.some(q => q.material === m.material && q.geometry === m.geometry)) this.ahead.push(m); }); }
+  ahead = [];
+  early() {
+    const r = this.r, t0 = performance.now(), T = this.tiny ??= new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType }), c = this.tinyCam ??= new THREE.PerspectiveCamera(), was = r.getRenderTarget(), auto = r.shadowMap.autoUpdate, sky = this.scene.background; c.layers.set(9); for (const l of this.scene.children) if (l.isLight) l.layers.enable(9);
+    T.isXRRenderTarget = !this.post; T.texture.colorSpace = this.post ? THREE.NoColorSpace : THREE.SRGBColorSpace; r.shadowMap.autoUpdate = false; this.scene.background = null; try { do { const m = this.ahead.shift(), q = m.clone(false); q.layers.set(9); q.frustumCulled = false; q.visible = true; this.scene.add(q); try { r.setRenderTarget(T); r.render(this.scene, c); } finally { this.scene.remove(q); } } while (this.ahead.length && performance.now() - t0 < 4); } catch (e) { console.warn(e); this.ahead.length = 0; } finally { this.scene.background = sky; r.shadowMap.autoUpdate = auto; r.setRenderTarget(was); }
+  }
   snap() { this.camPos.copy(this.wp); this.look.copy(this.wl); }
   behind(b, aim, dist = 4.6, h = 1.75, ahead = 40, side = .55) { const fx = Math.sin(aim), fz = -Math.cos(aim), y = this.f.height(b.x, b.z); for (let k = 0; k < 2 && this.f.height(b.x - fx * dist - fz * side, b.z - fz * dist + fx * side) > y + h * .2 + .25; k++) dist *= .86; /* a bank right behind: stand closer, not higher */ const px = b.x - fx * dist + -fz * side, pz = b.z - fz * dist + fx * side, tx = b.x + fx * ahead, tz = b.z + fz * ahead, gy = this.f.height(tx, tz); return [V(px, Math.max(this.f.height(px, pz) + h * .8, y + h), pz), V(tx, lerp(y, gy, .6) - (ahead > 20 ? .7 : 0), tz)]; }
   update(dt, t) {
@@ -148,8 +156,9 @@ export class World {
     const fd = this.cam.position.distanceTo(this.flag.position), fs = this.f?.mini ? .62 : clamp(fd / 95, 1, 3.2); this.pole.scale.set(fs, this.f?.mini ? .5 : fd > 60 ? lerp(1, fs, .55) : 1, fs); this.pole.visible = !this.hidePin; { if (this.f?.mini) this.terrain.userData.tick(dt, this.f.clock, this.cam.position, this.ball.position); const near = this.f && fd < 16; this.cup.visible = near; for (const m of this.flat) m.visible = !near; if (this.terrain) { const H = this.holeNow = Math.abs((this.hole || 1) - (this.holeNow || 1)) < .002 ? this.hole || 1 : lerp(this.holeNow || 1, this.hole || 1, 1 - Math.exp(-dt * 7)); /* drawn as wide as it counts */ this.terrain.userData.u.uCup.value = near ? .054 * H : 0; this.cup.scale.set(H, 1, H); for (const m of this.flat) m.scale.set(H, 1, H); } }
     const fo = this.focus || this.ball.position; this.sun.target.position.copy(fo); this.sun.position.copy(fo).addScaledVector(this.sunDir || V(0, 1, 0), 28); this.trail.material.uniforms.uAsp.value = this.cam.aspect;
     if (this.golfer.g.visible) this.golfer.update(dt); for (const g of this.cast) if (g.g.visible) g.update(dt); for (const g of [this.golfer, ...this.cast]) if (g.g.visible && (g.look?.odor || g.stunk)) this.fx.whiff(g, dt, this.clock = (this.clock || 0) + dt); this.fx.update(dt, this.cam, innerHeight * this.dpr);
-    this.mirror.render(this.scene, this.cam, this.water?.userData.planes, [this.water, this.grass, this.rain, ...(this.quality > 1 ? [] : [this.fans, this.focus ? null : this.golfer.g]), this.trail, this.aim, this.line, ...this.fx.objs].filter(Boolean));
+    this.mirror.direct = !this.post; this.mirror.render(this.scene, this.cam, this.water?.userData.planes, [this.water, this.grass, this.rain, ...(this.quality > 1 ? [] : [this.fans, this.focus ? null : this.golfer.g]), this.trail, this.aim, this.line, ...this.fx.objs].filter(Boolean));
     { const h = this.hz = (this.hz || 0) + ((this.hzTo || 0) - (this.hz || 0)) * (1 - Math.exp(-dt * 1.8)); if (this.post) { const u = this.post.mOut.uniforms; u.uH.value = h < .004 ? 0 : h; u.uW.value = this.still?.matches ? 0 : t; } }
+    if (this.ahead.length && !this.tense?.()) this.early();
     if (this.post) this.post.render(this.scene, this.cam); else this.r.render(this.scene, this.cam);
   }
   project(p) { const v = V(p.x, p.y, p.z).project(this.cam); return { x: (v.x * .5 + .5) * innerWidth, y: (-v.y * .5 + .5) * innerHeight, ok: v.z < 1 }; }

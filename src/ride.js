@@ -19,11 +19,14 @@ export function road(f, random = Math.random) {
   else for (let i = 0; i < 400 && !pts.length; i++) { const d = random() * len, o = (random() - .5) * 60, [x, z] = side(d, o), r = 8, l = Array.from({ length: 12 }, (_, k) => [x + Math.cos(k / 12 * 6.2832) * r, z + Math.sin(k / 12 * 6.2832) * r]); if (l.every(q => ok(...q))) pts.push(...l); }
   if (!pts.length) return null; const curve = new THREE.CatmullRomCurve3(pts.map(p => V(p[0], 0, p[1])), true, 'centripetal'); curve.arcLengthDivisions = 600; const total = curve.getLength(); return { curve, total, ok };
 }
+// The cart is built once and kept.
+const carts = {}, cartFor = snow => carts[snow ? 1 : 0] ??= buildCart(snow);
 export class Ride {
   // people: [{ g: Golfer, look }] in seat order
   constructor(world, f) { this.w = world; this.f = f; this.road = road(f); this.on = false; }
+  warm() { if (!this.road) return; const w = this.w, c = cartFor(this.f.course?.biome === 'snow'); w.prepare(c.g); }
   start() {
-    if (!this.road || this.on) return false; const w = this.w, f = this.f; this.on = true; this.t = 0; this.d = 0; this.v = 0; this.rolled = 0; this.snow = f.course?.biome === 'snow'; this.cart = buildCart(this.snow); w.scene.add(this.cart.g); this.quat = null; this.pose(0, 1);
+    if (!this.road || this.on) return false; const w = this.w, f = this.f; this.on = true; this.t = 0; this.d = 0; this.v = 0; this.rolled = 0; this.snow = f.course?.biome === 'snow'; this.cart = cartFor(this.snow); w.scene.add(this.cart.g); this.quat = null; this.pose(0, 1);
     w.setAim(null); w.setLine(null); w.trailClear(); w.pre = null; this.was = w.golfer; w.golfer.g.visible = false; this.riders = []; this.shot = -1; this.cut = 0; this.cam = null; w.nearHint = 2; return true;
   }
   // Someone walks up to their seat and hops in. Late arrivals are welcome.
@@ -50,9 +53,10 @@ export class Ride {
   // Camera: a few angles in turn. On a phone the scorecard covers the lower half, so the cart sits high in the picture; on a wide screen it sits to the right.
   film(dt) {
     const w = this.w, T = innerWidth < innerHeight, back = this.riders.some(r => r.s.face), SH = [[4.6, 1.75, 2.0, .1, 1.2, 0], [.1, 1.55, -4.7, -.2, 1.15, 0], back ? [-4.9, 1.8, 1.9, -.4, 1.15, 0] : [4.4, 1.5, -1.9, .1, 1.2, 0], [3.6, 1.45, -.5, 0, 1.25, 0]];
-    if (this.shot < 0 || (this.cut -= dt) < 0) { this.shot = this.shot < 0 ? 0 : (this.shot + 1) % SH.length; this.cut = this.v < 1 && this.t < 4 ? 6 : 5.2; this.cam = null; } const s = SH[this.shot], k = T ? 1.32 : 1.06, drift = (5.2 - this.cut) * .05, want = [V(s[0] * k + drift, s[1] + (T ? .15 : 0), s[2] * k), V(s[3], s[4], s[5])]; const C = this.cart.g, yaw = Math.atan2(-this.fwd.z, this.fwd.x); this.yaw = this.yaw === undefined || !this.cam ? yaw : this.yaw + Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)) * (1 - Math.exp(-dt * 4)); this.cam = true; const q = new THREE.Quaternion().setFromAxisAngle(UP, this.yaw), P = want[0].applyQuaternion(q).add(C.position), L = want[1].applyQuaternion(q).add(C.position), r = V().subVectors(L, P).cross(UP).normalize(); P.y = Math.max(P.y, this.f.height(P.x, P.z) + .8); if (T) L.y -= 1.25; else L.addScaledVector(r, -clamp((innerWidth / innerHeight - 1) * 1.7, 0, 1.45)); w.want(P, L, 1000); w.snap();
+    if (this.shot < 0 || (this.cut -= dt) < 0) { this.shot = this.shot < 0 ? 0 : (this.shot + 1) % SH.length; this.cut = this.v < 1 && this.t < 4 ? 6 : 5.2; this.cam = null; } const s = SH[this.shot], k = T ? 1.32 : 1.06, drift = (5.2 - this.cut) * .05, want = [V(s[0] * k + drift, s[1] + (T ? .15 : 0), s[2] * k), V(s[3], s[4], s[5])]; const C = this.cart.g, yaw = Math.atan2(-this.fwd.z, this.fwd.x); this.yaw = this.yaw === undefined || !this.cam ? yaw : this.yaw + Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)) * (1 - Math.exp(-dt * 4)); this.cam = true; const q = new THREE.Quaternion().setFromAxisAngle(UP, this.yaw), P = want[0].applyQuaternion(q).add(C.position), L = want[1].applyQuaternion(q).add(C.position), r = V().subVectors(L, P).cross(UP).normalize(); P.y = Math.max(P.y, this.f.height(P.x, P.z) + .8); if (T) { // aim lower, so the cart is in the middle of what the scorecard leaves free, and stand back far enough for all of it to fit
+      if (!(this.look-- > 0)) { this.look = 20; const c = document.querySelector('.sheet.ride .card')?.getBoundingClientRect(); this.free = clamp((c?.top || innerHeight * .56) / innerHeight, .3, 1); } this.room = this.room === undefined ? this.free : lerp(this.room, this.free, 1 - Math.exp(-dt * 5)); const t = Math.tan(w.cam.fov * Math.PI / 360), away = V().subVectors(P, L), d = away.length(), far = Math.max(d, 1.5 / (t * this.room)); P.addScaledVector(away, far / d - 1); P.y = Math.max(P.y, this.f.height(P.x, P.z) + .8); L.y -= far * t * (1 - this.room - .03); } else L.addScaledVector(r, -clamp((innerWidth / innerHeight - 1) * 1.7, 0, 1.45)); w.want(P, L, 1000); w.snap();
   }
   stop() {
-    if (!this.on) return; this.on = false; audio.motor(null); const w = this.w; for (const r of this.riders) { const g = r.g; r.a.stopAct(); g.g.visible = false; g.g.rotation.set(0, 0, 0); g.act = g.actor = null; g.under = null; w.cast = w.cast.filter(q => q !== g); } this.riders = []; w.scene.remove(this.cart.g); this.cart.dispose(); this.cart = null; w.focus = null; w.nearHint = undefined;
+    if (!this.on) return; this.on = false; audio.motor(null); const w = this.w; for (const r of this.riders) { const g = r.g; r.a.stopAct(); g.g.visible = false; g.g.rotation.set(0, 0, 0); g.act = g.actor = null; g.under = null; w.cast = w.cast.filter(q => q !== g); } this.riders = []; w.scene.remove(this.cart.g); this.cart = null; w.focus = null; w.nearHint = undefined;
   }
 }

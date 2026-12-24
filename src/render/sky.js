@@ -59,7 +59,7 @@ export function buildWater(f, u, refl) {
       vec2 uv=((q-uR.xy)/uR.zw*(uN-1.)+.5)/uN; float inR=step(0.,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y))); float dep=mix(4.,max(vW.y-texture2D(tH,uv).r,0.),inR);
       vec3 r=reflect(-v,n); r.y=abs(r.y); float f=.022+.978*pow(1.-max(dot(n,v),0.),5.); f=min(f,mix(.92,.62,smoothstep(150.,1500.,dist)));
       vec3 sky=skyBase(r)*.94; vec4 rp=uReflM*vec4(vW,1.); vec2 ruv=rp.xy/rp.w+n.xz*mix(.28,.12,smoothstep(20.,200.,dist));
-      if(uReflOn>.5&&abs(vW.y-uReflY)<.4) sky=texture2D(tRefl,clamp(ruv,.002,.998)).rgb;
+      if(uReflOn>.5&&abs(vW.y-uReflY)<.4) { sky=texture2D(tRefl,clamp(ruv,.002,.998)).rgb; if(uReflOn>1.5) sky=pow(max(sky,0.),vec3(2.2)); }
       float ab=1.-exp(-dep*1.15); vec3 body=mix(uShal,uDeep,ab)*(.55+.45*max(uSun.y,.25)); body+=uShal*max(a.x+a.y,0.)*.06;
       vec3 c=mix(body,sky,f);
       float e=mix(520.,70.,smoothstep(10.,350.,dist)); c+=cSun*pow(max(dot(reflect(-v,normalize(vec3(n.x*1.6,1.,n.z*1.6))),uSun),0.),e)*mix(5.,1.1,smoothstep(10.,350.,dist))*(1.-uCloud*.85);

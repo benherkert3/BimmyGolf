@@ -36,7 +36,9 @@ export class Post {
     const o = this.mOut.uniforms; o.tAO.value = this.aoB.texture; o.tG.value = src.texture; o.uAO.value = this.ao ? 1 : 0; o.uAsp.value = this.w / this.h; this.pass(this.mOut, null); r.shadowMap.autoUpdate = auto;
   }
 }
-// Mirrors the scene in the nearest visible water surface.
+// Mirrors the scene in the nearest visible water surface. direct: the scene goes straight to the screen, without the effects pass.
+// The reflection is then drawn in the same colours as the screen, so both use the same graphics programs. Building a second set
+// froze phones for seconds, the first time a golfer or a cart showed up in the water. The water shader turns the colours back.
 export class Mirror {
   constructor(r) { this.r = r; this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 0 }); this.cam = new THREE.PerspectiveCamera(); this.cam.layers.enable(MIRROR); this.u = { tRefl: { value: this.rt.texture }, uReflM: { value: new THREE.Matrix4() }, uReflY: { value: -1e5 }, uReflOn: { value: 0 } }; this.on = true; this.fr = new THREE.Frustum(); this.m = new THREE.Matrix4(); this.plane = new THREE.Plane(); }
   size(w, h, k) { this.rt.setSize(Math.max(2, w * k | 0), Math.max(2, h * k | 0)); }
@@ -52,6 +54,6 @@ export class Mirror {
     this.u.uReflM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
     // Tilt the near plane onto the water so nothing below the surface shows up in the reflection.
     const pl = this.plane.setComponents(0, 1, 0, -(y - .05)).applyMatrix4(c.matrixWorldInverse), v = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), P = c.projectionMatrix.elements, q = new THREE.Vector4((Math.sign(v.x) + P[8]) / P[0], (Math.sign(v.y) + P[9]) / P[5], -1, (1 + P[10]) / P[14]); v.multiplyScalar(2 / v.dot(q)); P[2] = v.x; P[6] = v.y; P[10] = v.z + 1; P[14] = v.w; c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
-    const vis = hide.map(o => o.visible); hide.forEach(o => o.visible = false); const a = this.r.shadowMap.autoUpdate; this.r.shadowMap.autoUpdate = false; this.r.setRenderTarget(this.rt); this.r.render(scene, c); this.r.setRenderTarget(null); this.r.shadowMap.autoUpdate = a; hide.forEach((o, i) => o.visible = vis[i]); this.u.uReflY.value = y; this.u.uReflOn.value = 1;
+    const vis = hide.map(o => o.visible); hide.forEach(o => o.visible = false); const a = this.r.shadowMap.autoUpdate; this.r.shadowMap.autoUpdate = false; this.rt.isXRRenderTarget = this.direct; this.rt.texture.colorSpace = this.direct ? THREE.SRGBColorSpace : THREE.NoColorSpace; this.r.setRenderTarget(this.rt); this.r.render(scene, c); this.r.setRenderTarget(null); this.r.shadowMap.autoUpdate = a; hide.forEach((o, i) => o.visible = vis[i]); this.u.uReflY.value = y; this.u.uReflOn.value = this.direct ? 2 : 1;
   }
 }
