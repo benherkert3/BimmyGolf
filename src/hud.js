@@ -6,6 +6,7 @@ import { CONTESTS } from './core/contest.js';
 import { GROUND } from './render/palette.js';
 import { paint } from './render/mini.js';
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const speedOf = p => { const v = p.o.course.green * (p.f.wet ? .85 : 1); return v >= 12 ? 'Fast green' : v < 9.7 ? 'Slow green' : 'Green'; };
 export class Hud {
   constructor() { this.root = $('#hud'); this.fx = $('#fx'); this.x = this.fx.getContext('2d'); this.units = 'yd'; const fit = () => { const d = Math.min(2, devicePixelRatio); this.fx.width = innerWidth * d; this.fx.height = innerHeight * d; this.x.setTransform(d, 0, 0, d, 0, 0); }; fit(); addEventListener('resize', fit); }
   link(p) {
@@ -24,7 +25,7 @@ export class Hud {
     this.root.classList.remove('quiet', 'watching'); $('#live').hidden = $('#swingInfo').hidden = true;
     const al = allowedShots(p.club, p.lie); const seg = (k, l) => l.map(([v, n, on, dis]) => `<button data-v="${k}:${v}" aria-pressed="${on}" ${dis ? 'disabled' : ''}>${n}</button>`).join('');
     $('#shotPanel').innerHTML = p.putting ? '<p>Pull back for pace, flick through the ball.</p>' : `<div class="seg">${seg('shot', al.map(s => [s, SHOTS[s].name, p.shot === s]))}</div><div class="seg">${seg('shape', [[-1, 'Draw', p.shape === -1], [1, 'Fade', p.shape === 1]])}</div><div class="seg">${seg('loft', [[-1, 'Low', p.loft === -1], [1, 'High', p.loft === 1]])}</div>`;
-    $('#btnShot').hidden = p.putting; $('#lie').textContent = p.f.mini ? 'Par ' + p.h.par : SURF[p.lie].label; $('#stroke').textContent = p.o.contest ? `Ball ${p.k + 1} of ${p.o.holes.length}` : `Shot ${p.strokes + 1}`; const m = p.o.contest ? undefined : p.o.score?.(); $('#total').textContent = m === undefined ? '' : toPar(m);
+    $('#btnShot').hidden = p.putting; $('#lie').textContent = p.f.mini ? 'Par ' + p.h.par : p.lie === 'green' ? speedOf(p) : SURF[p.lie].label; $('#stroke').textContent = p.o.contest ? `Ball ${p.k + 1} of ${p.o.holes.length}` : `Shot ${p.strokes + 1}`; const m = p.o.contest ? undefined : p.o.score?.(); $('#total').textContent = m === undefined ? '' : toPar(m);
   }
   update(p) {
     const c = p.club, full = maxCarry(c, p.o.attr, p.lie, p.shot) / YD, ft = p.dist * 3.281; $('#clubName').textContent = c.name; $('#clubYd').textContent = p.putting ? `Up to ${this.units === 'm' ? p.puttMax.toFixed(0) + ' m' : Math.round(p.puttMax * 3.281) + ' ft'}` : `${this.d(full)} carry`; const n = [p.shot !== 'full' && SHOTS[p.shot].name, p.shape < 0 ? 'Draw' : p.shape > 0 ? 'Fade' : 0, p.loft < 0 ? 'Low' : p.loft > 0 ? 'High' : 0].filter(Boolean).join(' '); $('#btnShot').textContent = n || 'Shot type';
@@ -35,7 +36,9 @@ export class Hud {
   flying(p, sw) { this.root.classList.add('quiet'); setTimeout(() => this.clear(), 550); const path = Math.abs(sw.ang) < 2.2 ? 'Straight' : `${Math.round(Math.abs(sw.ang))}° ${sw.ang > 0 ? 'right' : 'left'}`, t = sw.tempo > .15 ? 'rushed' : sw.tempo < -.15 ? 'slow' : 'good tempo'; const e = $('#swingInfo'); e.hidden = false; e.innerHTML = `<b>${Math.round(sw.power * 100)}%</b><span>${path}</span><span>${t}</span>`; e.className = Math.abs(sw.dev) < .06 && !sw.tempo ? 'pure' : ''; }
   live(p) { const b = p.b, e = $('#live'); e.hidden = p.putting; if (!p.putting) e.textContent = this.d(Math.hypot(b.x - p.from.x, b.z - p.from.z)); }
   skip(t) { if (this.sk === t) return; this.sk = t; const e = $('#skip'); if (t) e.textContent = t; e.className = t ? 'on' : ''; }
+  call(t) { const e = $('#call'); e.textContent = t; e.className = 'on'; clearTimeout(this.ct); this.ct = setTimeout(() => e.className = '', 1900 + t.length * 24); }
   banner(m, tone) { $('#live').hidden = true; $('#swingInfo').hidden = true; const e = $('#banner'); if (!m) return; e.innerHTML = `<b>${esc(m[0])}</b>${m[1] ? `<span>${esc(m[1])}</span>` : ''}`; e.className = 'show ' + (tone || ''); clearTimeout(this.bt); this.bt = setTimeout(() => e.className = '', 1500); }
+  untoast(m) { const e = $('#toast'); if (e.textContent === m) e.className = ''; }
   toast(m) { const e = $('#toast'); e.textContent = m; e.className = 'show'; clearTimeout(this.tt); this.tt = setTimeout(() => e.className = '', 1900); }
   clear() { this.x.clearRect(0, 0, innerWidth, innerHeight); }
   swing(p, s) { // power gauge and finger path

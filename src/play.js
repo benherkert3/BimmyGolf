@@ -8,6 +8,7 @@ import { audio } from './audio.js';
 import * as Shot from './core/shots.js';
 import { rng } from './core/rng.js';
 import * as Con from './core/contest.js';
+import * as Calls from './core/calls.js';
 import { Actor, DANCES } from './render/actor.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), HALF = () => .5;
 export const LEVELS = {
@@ -41,7 +42,7 @@ export class Play {
     if (this.due && s !== 'paused') { const d = this.due; this.due = null; if (this.sink) this.sunk(); d.fn(); return true; } if (s === 'aim' && this.w.pre) { this.w.stepUp(.3); return false; } return false;
   }
   // The ball falling into the cup: over the edge, off the far wall, and a rattle at the bottom.
-  drop(into, roll) { this.sink = { ...into, roll, t: 0, hits: 0 }; this.w.grid(0); if (this.putting || roll) this.cupCam(Math.atan2(into.vx, -into.vz) || this.aim, 6); }
+  drop(into, roll) { this.hud.untoast('Lipped out'); /* it can roll back in */ this.sink = { ...into, roll, t: 0, hits: 0 }; this.w.grid(0); if (this.putting || roll) this.cupCam(Math.atan2(into.vx, -into.vz) || this.aim, 6); }
   // Looking down into the hole as the ball arrives.
   cupCam(a, k) { const p = this.f.pin, x = p.x - Math.sin(a - .55) * .82, z = p.z + Math.cos(a - .55) * .82; this.w.want(V(x, Math.max(p.y, this.f.height(x, z)) + 1.12, z), V(p.x, p.y - .02, p.z), k); }
   sunk() { const p = this.f.pin; this.sink = null; this.w.placeBall({ x: p.x + .012, y: p.y - .103, z: p.z - .008 }); }
@@ -121,7 +122,7 @@ export class Play {
         if (mode === 'aim') { this.turn((x - lx) * (this.putting ? .0008 : .0013)); lx = x; }
         else if (mode === 'swing') {
           path.push({ x, y, t }); if (y >= low.y - 1) { if (y > low.y) low = { x, y, t }; else if (t - low.t > 60) low.t = t; }
-          const pull = Math.max(0, y - sy) / full(), peak = Math.max(0, low.y - sy) / full(); this.power = clamp(peak, 0, 1.1); this.hud.swing(this, { power: clamp(pull, 0, 1.1), peak: this.power, path, sx, sy, full: full() });
+          const pull = Math.max(0, y - sy) / full(), peak = Math.max(0, low.y - sy) / full(); this.power = clamp(peak, 0, 1.1); if (this.tick && this.L.tick && !this.marked && pull >= this.tick) { this.marked = true; audio.mark(); navigator.userActivation?.hasBeenActive && navigator.vibrate?.(8); } /* you can feel where the mark is without looking at it */ else if (this.marked && pull < this.tick * .9) this.marked = false; this.hud.swing(this, { power: clamp(pull, 0, 1.1), peak: this.power, path, sx, sy, full: full() });
           this.w.golfer.swingTo(this.putting ? clamp(pull, 0, 1.1) : Math.pow(clamp(pull), .8), low.y - y > 14 ? 1 : 0);
           if (y <= sy + 2 && low.y - sy > full() * .035) { const dur = t - low.t; mode = 'done'; if (dur > 1100) { this.swingCancel('Too slow. Flick up through the ball.'); return; } const ang = Math.atan2(x - low.x, low.y - y) * 57.3, back = Math.atan2(low.x - sx, low.y - sy) * 57.3 * .25, raw = ang + back, dev = clamp(Math.sign(raw) * Math.max(0, Math.abs(raw) - 1.6) / 15, -1, 1); this.hit({ power: this.power, dev, tempo: dur < 90 ? clamp((90 - dur) / 70) : dur > 420 ? -clamp((dur - 420) / 500) : 0, ang: raw, dur }); return; }
         }
@@ -132,7 +133,7 @@ export class Play {
     addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.target.closest?.('button,input,textarea') && this.skip()) return e.preventDefault(); if (this.state !== 'aim' || e.target.closest?.('input')) return; const k = e.key, s = this.putting ? .004 : .012; if (k === 'ArrowLeft') this.turn(-s); else if (k === 'ArrowRight') this.turn(s); else if (k === 'ArrowUp') this.setClub(-1); else if (k === 'ArrowDown') this.setClub(1); else if (k === '-' || k === '_') this.setZoom((this.zoom || 0) + .25); else if (k === '=' || k === '+') this.setZoom((this.zoom || 0) - .25); else return; e.preventDefault(); });
     c.addEventListener('wheel', e => { if (this.state === 'aim') this.setZoom((this.zoom || 0) + clamp(e.deltaY, -120, 120) * .0016); }, { passive: true });
   }
-  swingStart() { if (this.dirty) { this.dirty = false; clearTimeout(this.rt); this.refresh(true); } this.state = 'swing'; this.w.stepUp(.2); if (this.zoom) { this.zoom = 0; this.camAddress(); this.w.wk = 11; this.hud.zoomed(0); } this.hud.swinging(true); }
+  swingStart() { this.marked = false; if (this.dirty) { this.dirty = false; clearTimeout(this.rt); this.refresh(true); } this.state = 'swing'; this.w.stepUp(.2); if (this.zoom) { this.zoom = 0; this.camAddress(); this.w.wk = 11; this.hud.zoomed(0); } this.hud.swinging(true); }
   swingCancel(msg) { this.state = 'aim'; this.w.golfer.swingTo(0); this.hud.swinging(false); this.hud.swing(this, null); if (msg) this.hud.toast(msg); }
   hit(sw) {
     const o = this.opts(), b = this.ball; this.from = { x: b.x, y: b.y, z: b.z, lie: this.lie }; this.dry = { x: b.x, z: b.z }; this.b = Shot.snap(makeShot({ x: b.x, y: b.y, z: b.z }, sw, o)); this.sw = sw; this.strokes++; if (this.f.mini) this.hold = this.w.golfer.strike(sw.power, true); { const seed = this.f.mini ? stamp(this.f.clock + this.hold) : Math.floor(Math.random() * 65536); /* on mini golf this is where the obstacles are when the ball leaves */ this.sim.phase?.(seed); this.sim.random = rng(seed); this.rec = { seed, club: this.club.id, lie: this.lie, power: clamp(sw.power, 0, 1.1), cup: this.L.cup, v: { ...this.b }, next: null, strokes: this.strokes, flags: Shot.OPEN }; this.recs.push(this.rec); this.o.party?.launched(this.rec); } if (this.putting) this.stats.putts++;
@@ -160,7 +161,7 @@ export class Play {
     while (this.acc > rate && (b.state === 'fly' || b.state === 'roll') && n++ < 160) {
       this.acc -= rate; const vy = Math.hypot(b.vx, b.vy, b.vz), e = this.sim.step(b); this.apex = Math.max(this.apex, b.y - this.from.y); if (this.f.inBounds(b.x, b.z) && !this.f.isWater(b.x, b.z)) this.dry = { x: b.x, z: b.z };
       if (e && this.f.mini) this.clatter(e, vy, b); if (e) { if (e.startsWith('bounce')) { const s = e.slice(7); if (this.carry === null) { this.carry = Math.hypot(b.x - this.from.x, b.z - this.from.z) * YD; this.landed = s; } audio.bounce(s, vy); if (vy > (s === 'bunker' || s === 'sand' ? 4 : 7)) W.fx.land(b, s, vy, this.ca ?? this.aim); } else if (e === 'splash') { audio.splash(); W.fx.splash(b, vy); } else if (e === 'leaves') { audio.leaves(); W.fx.leaves(b); } else if (e === 'trunk') audio.trunk(); else if (e === 'pin') audio.pin(); else if (e === 'lip') { audio.tone(700, .05, { g: .15 }); this.rim = b; } else if (e === 'holed') this.drop(b.into); }
-      if (this.rim === b && this.lipped(b, this.f.pin)) { this.rim = null; this.hud.toast('Lipped out'); }
+      if (this.rim === b && this.lipped(b, this.f.pin)) { this.rim = null; this.rimmed = true; this.hud.toast('Lipped out'); this.w.groan(1); }
       if (n % 5 === 0 && !this.putting) W.trailAdd(b);
     }
     if (this.f.mini) this.f.clock = this.sim.now(b); if (!this.sink) W.placeBall(b); if (this.putting && n) W.trailAdd({ x: b.x, y: b.y, z: b.z }); this.flightCam(b, dt); this.hud.live(this);
@@ -180,17 +181,23 @@ export class Play {
     const a = v > 1.5 ? Math.atan2(b.vx, -b.vz) : this.ca ?? this.aim; this.ca = a; const far = clamp(5 + v * .42, 5, 24), up = clamp(1.8 + v * .16 + (b.state === 'fly' ? 1.5 : 0), 1.8, 7.5), x = b.x - Math.sin(a) * far, z = b.z + Math.cos(a) * far; const g = this.f.inBounds(x, z) ? this.f.height(x, z) : b.y - 3;
     W.want(V(x, Math.max(b.y + up, g + 1.6), z), V(b.x + Math.sin(a) * v * .35, b.y - (b.state === 'fly' ? v * .06 : 0), b.z - Math.cos(a) * v * .35), this.t < 1.6 ? 3.2 : 4.2);
   }
+  // A caption for anything worth talking about, for the player and for anyone watching.
+  comment() {
+    if (!this.calls || this.filming || this.o.contest && this.b.state !== 'holed') return; const b = this.b, f = this.f, p = f.pin, q = this.from, look = this.w.golfer.look?.name || '', left = Math.hypot(b.x - p.x, b.z - p.z), end = b.state === 'holed' ? 'hole' : b.state === 'water' ? 'water' : f.mini ? f.on(b.x, b.z) ? 'green' : 'ob' : f.surface(b.x, b.z);
+    const t = Calls.line({ mini: !!f.mini, strokes: this.viewing ? this.rec2.strokes : this.strokes, par: this.h.par, putt: this.putting, from: Math.hypot(q.x - p.x, q.z - p.z), lie: this.lie, left, yards: Math.hypot(b.x - q.x, b.z - q.z) * YD, end, lip: this.rimmed && end !== 'hole', name: look.length > 12 ? look.split(' ')[0] : look }, this.said ??= []); if (t) this.hud.call(t);
+  }
   settle() {
-    if (this.state !== 'settle') return; if (this.viewing) { const v = this.viewing; this.viewing = null; this.state = 'wait'; return v(); }
+    if (this.state !== 'settle') return; this.comment(); this.rimmed = false; if (this.viewing) { const v = this.viewing; this.viewing = null; this.state = 'wait'; return v(); }
     const run = this.run, b = this.b, f = this.f, go = (msg, tone, flag = 0) => { this.hud.banner(msg, tone); this.state = 'wait'; this.log(flag); this.later(() => this.state === 'wait' && this.run === run && this.upNext(), msg ? 1300 : 350); };
     if (this.o.contest) return this.measured(); if (b.state === 'holed') return this.holed(); const total = Math.hypot(b.x - this.from.x, b.z - this.from.z) * YD, s = f.surface(b.x, b.z);
     if (this.strokes === 1 && this.h.par > 3) { const ok = s === 'fairway' || s === 'green' || s === 'fringe'; this.stats.fw = ok; if (ok) this.stats.drive = Math.round(total); }
     if (f.mini && (b.state === 'water' || !f.on(b.x, b.z))) { const wet = b.state === 'water'; this.strokes++; this.ball = { ...this.from }; audio.groan(); if (this.limit()) return; return go([wet ? 'Splash' : 'Off the course', 'One-stroke penalty. Play it again from the same spot.'], 'bad', wet ? Shot.WET : Shot.OUT); }
-    if (b.state === 'water') { this.strokes++; const d = this.dropSpot(); this.ball = this.grid({ ...d }); audio.groan(); if (this.limit()) return; return go(['In the water', 'One-stroke penalty. Dropping by the hazard.'], 'bad', Shot.WET); }
+    if (b.state === 'water') { this.strokes++; const d = this.dropSpot(); this.ball = this.grid({ ...d }); audio.groan(); this.w.groan(.8); if (this.limit()) return; return go(['In the water', 'One-stroke penalty. Dropping by the hazard.'], 'bad', Shot.WET); }
     if (s === 'ob') { this.strokes++; this.ball = { ...this.from }; audio.groan(); if (this.limit()) return; return go(['Out of bounds', 'Stroke and distance. Playing again from the same spot.'], 'bad', Shot.OUT); }
     this.ball = this.grid({ x: b.x, z: b.z }); const left = Math.hypot(f.pin.x - b.x, f.pin.z - b.z); if (s === 'green' && this.strokes <= this.h.par - 2) this.stats.gir = true;
     if (left < this.L.tap && s === 'green' && (!f.mini || f.clear(b.x, b.z, f.pin.x, f.pin.z, 0) && Math.abs(b.y - f.pin.y) < .1)) { this.strokes++; this.stats.putts++; this.tapin = true; this.drop({ x: 0, y: 0, z: 0, vx: (f.pin.x - b.x) / (left || 1) * .5, vy: 0, vz: (f.pin.z - b.z) / (left || 1) * .5 }, { x: b.x, z: b.z, d: .3 + left * .55 }); return this.later(() => this.holed(), 900 + left * 550); } if (this.limit()) return;
-    this.sour = ['deep', 'bunker', 'sand'].includes(s) || this.putting; if (this.putting) { const a = new Actor(this.w.golfer, 'ready', { idle: false }); this.w.golfer.fade(.4); a.o.at = [-.75, .1]; a.o.turn = -.7; a.play(left < 1 ? 'facepalm' : 'slump'); } if (this.putting) return go(left < 1.5 ? null : [left * 3.281 > 99 ? `${Math.round(left * YD)} yd left` : `${Math.round(left * 3.281)} ft left`, '']);
+    const run2 = this.dist > .1 ? ((b.x - this.from.x) * (f.pin.x - this.from.x) + (b.z - this.from.z) * (f.pin.z - this.from.z)) / this.dist - this.dist : 0, past = f.mini || Math.abs(run2) < left * .6 ? 'left' : run2 > 0 ? 'past' : 'short';
+    this.sour = ['deep', 'bunker', 'sand'].includes(s) || this.putting; if (this.putting) { const a = new Actor(this.w.golfer, 'ready', { idle: false }); this.w.golfer.fade(.4); a.o.at = [-.75, .1]; a.o.turn = -.7; a.play(left < 1 ? 'facepalm' : 'slump'); } if (this.putting) return go(left < 1.5 ? null : [left * 3.281 > 99 ? `${Math.round(left * YD)} yd ${past}` : `${Math.round(left * 3.281)} ft ${past}`, '']);
     const lie = { fairway: 'Fairway', green: 'On the green', fringe: 'On the fringe', semi: 'First cut', rough: 'Rough', deep: 'Deep rough', bunker: 'Bunker', sand: 'Sandy waste', path: 'Cart path', tee: 'Tee box' }[s]; const ft = left * 3.281;
     if (s === 'green' && ft < 12 && this.dist > 30) { audio.crowd(ft < 5 ? .8 : .4); this.w.cheer(ft < 5 ? 1 : .55); } go([lie, s === 'green' ? `${Math.round(ft)} ft from the hole` : `${Math.round(total)} yd${this.carry && total > 60 ? `, ${Math.round(this.carry)} carry` : ''}`], ['fairway', 'green'].includes(s) ? 'good' : s === 'bunker' || s === 'deep' ? 'bad' : '');
   }

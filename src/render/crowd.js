@@ -11,18 +11,20 @@ function body(fine) {
   const chest = new THREE.CylinderGeometry(.185, .15, .58, s + 2, 2).scale(1, 1, .66).translate(0, 1.13, 0), head = new THREE.SphereGeometry(.105, s + 2, s).scale(.92, 1.16, 1).translate(0, 1.59, 0), hair = new THREE.SphereGeometry(.113, s + 2, s, 0, 6.2832, 0, 1.45).scale(.95, 1.12, 1.03).translate(0, 1.605, -.012), brim = new THREE.CylinderGeometry(.1, .11, .014, s + 2).scale(.85, 1, 1).translate(0, 1.645, .1);
   return mergeGeometries([leg(-.085), leg(.085), shoe(-.085), shoe(.085), part(chest, 0), part(new THREE.CylinderGeometry(.045, .05, .12, s, 1, true).translate(0, 1.45, 0), 2), part(head, 2), part(hair, 3), part(brim, 5), arm(-1), arm(1), fore(-1), fore(1)].map(g => g.index ? g.toNonIndexed() : g));
 }
-const U = { uCheer: { value: 0 }, uBall: { value: new THREE.Vector4(1e6, 1e6, 0, 1) }, uFar: { value: 70 } };
+const U = { uCheer: { value: 0 }, uGroan: { value: 0 }, uSee: { value: new THREE.Vector3() }, uBall: { value: new THREE.Vector4(1e6, 1e6, 0, 1) }, uFar: { value: 70 } };
 // Ground near the ball, and the line it is about to fly along, is kept clear: people step aside.
 const PART = 'uniform float uTime,uCheer,uFar; uniform vec4 uBall;\nfloat clearing(vec2 p){ vec2 d=p-uBall.xy; float a=clamp(dot(d,uBall.zw),0.,uFar); float b=length(d-uBall.zw*a); return smoothstep(3.4,4.6,b)*smoothstep(6.5,8.5,length(d))*smoothstep(2.,3.5,distance(p,cameraPosition.xz)); }\n';
 function people(list, fine, salt = '') {
   const g = body(fine), n = list.length, seed = new Float32Array(n * 4), r = rng('fans' + salt); for (let i = 0; i < n * 4; i++) seed[i] = r(); g.setAttribute('aS', new THREE.InstancedBufferAttribute(seed, 4));
   const m = new THREE.MeshLambertMaterial(), mesh = new THREE.InstancedMesh(g, m, n), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3(), c = new THREE.Color();
   list.forEach((p, i) => { const h = r.range(.9, 1.07), w = h * r.range(.92, 1.22); M.compose(P.set(p.x, p.y, p.z), Q.setFromAxisAngle(up, p.a + r.range(-.25, .25)), S.set(w, h, w)); mesh.setMatrixAt(i, M); mesh.setColorAt(i, c.set(r.pick(SHIRTS))); });
-  m.onBeforeCompile = s => { s.uniforms.uTime = shared.uTime; s.uniforms.uCheer = U.uCheer; s.uniforms.uBall = U.uBall; s.uniforms.uFar = U.uFar;
-    s.vertexShader = 'attribute float aP,aM; attribute vec4 aS;\n' + PART + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  m.onBeforeCompile = s => { s.uniforms.uTime = shared.uTime; s.uniforms.uCheer = U.uCheer; s.uniforms.uGroan = U.uGroan; s.uniforms.uSee = U.uSee; s.uniforms.uBall = U.uBall; s.uniforms.uFar = U.uFar;
+    s.vertexShader = 'attribute float aP,aM; attribute vec4 aS; uniform float uGroan; uniform vec3 uSee;\n' + PART + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       { float t=uTime+aS.x*40., ch=clamp(uCheer*1.5-aS.y*.5,0.,1.), hop=step(.55,aS.z);
-        if(aM!=0.){ float up=mix(0.,aS.w>.5?2.75:1.75,ch)+(aS.w>.5?0.:ch*.25*sin(t*17.)), fw=aS.y>.6&&ch<.2?.55:.06; vec3 o=vec3(aM*.21,1.39,0.); vec3 q=transformed-o; float a=-max(up,fw), c=cos(a), s=sin(a); q=vec3(q.x,q.y*c-q.z*s,q.y*s+q.z*c); q.x+=aM*(aS.w>.5?-.12*q.y*-ch:-.55*ch*length(q)); transformed=o+q; }
+        float gr=(1.-ch)*smoothstep(0.,.35,uGroan-aS.z*.25); /* hands on heads */
+        if(aM!=0.){ float up=mix(gr*step(.35,aS.w)*2.5,aS.w>.5?2.75:1.75,ch)+(aS.w>.5?0.:ch*.25*sin(t*17.)), fw=aS.y>.6&&ch<.2?.55:.06; vec3 o=vec3(aM*.21,1.39,0.); vec3 q=transformed-o; float a=-max(up,fw), c=cos(a), s=sin(a); q=vec3(q.x,q.y*c-q.z*s,q.y*s+q.z*c); q.x+=aM*(aS.w>.5?-.12*q.y*-ch:-.55*ch*length(q)); q.x-=aM*gr*step(.35,aS.w)*length(q)*.42; transformed=o+q; }
         float w=smoothstep(.2,1.6,transformed.y); transformed.x+=w*.022*sin(t*.9); transformed.z+=w*.016*sin(t*.63+1.); transformed.y+=ch*hop*.13*abs(sin(t*7.));
+        /* everyone follows the ball: the chest a little, the head a lot */ { vec3 e=uSee-instanceMatrix[3].xyz; vec2 fw=normalize(instanceMatrix[2].xz), rt=vec2(fw.y,-fw.x); float far=length(e.xz), yaw=clamp(atan(dot(e.xz,rt),dot(e.xz,fw)),-1.25,1.25)*smoothstep(1.,4.,far), hd=smoothstep(1.42,1.50,transformed.y)*step(aM*aM,.5), y=yaw*mix(smoothstep(.75,1.3,transformed.y)*.45,1.,hd), c=cos(y), s=sin(y); if(hd>.5){ float p=-clamp(atan(e.y-1.6,far),-.35,.8), cp=cos(p), sp=sin(p); vec2 h=vec2(transformed.y-1.48,transformed.z); transformed.y=1.48+h.x*cp-h.y*sp; transformed.z=h.x*sp+h.y*cp; } transformed.xz=vec2(transformed.x*c+transformed.z*s,-transformed.x*s+transformed.z*c); }
         transformed*=clearing(instanceMatrix[3].xz); }
       if(aP>4.5&&aS.y>=.42) transformed=vec3(0.,1.6,0.)*clearing(instanceMatrix[3].xz);`);
     s.vertexShader = s.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
@@ -67,5 +69,5 @@ export const crowd = { // the ball and where it is headed, and how loud they are
   clear(b, aim, all, dist) { // a stand between the ball and the flag, or right beside the ball, is taken away
     U.uBall.value.set(b.x, b.z, Math.sin(aim), -Math.cos(aim)); const far = Math.min(70, dist); U.uFar.value = far; for (const g of all?.children || []) { const s = g.userData.stand; if (!s) continue; const ux = Math.sin(aim), uz = -Math.cos(aim), dx = s[0] - b.x, dz = s[1] - b.z, a = Math.max(-6, Math.min(far, dx * ux + dz * uz)); g.visible = Math.hypot(dx - ux * a, dz - uz * a) > s[2] + 1; }
   },
-  cheer(k) { U.uCheer.value = Math.max(U.uCheer.value, Math.min(1.3, k)); }, tick(dt) { U.uCheer.value = Math.max(0, U.uCheer.value - dt * .32); },
+  cheer(k) { U.uCheer.value = Math.max(U.uCheer.value, Math.min(1.3, k)); }, groan(k) { U.uGroan.value = Math.max(U.uGroan.value, Math.min(1, k)); }, tick(dt, see) { if (see) U.uSee.value.copy(see); U.uGroan.value = Math.max(0, U.uGroan.value - dt * .38); U.uCheer.value = Math.max(0, U.uCheer.value - dt * .32); },
 };
