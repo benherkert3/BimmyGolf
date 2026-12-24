@@ -3,6 +3,7 @@
 const plural = (n, s) => `${n} ${s}${n === 1 ? '' : 's'}`;
 export const FITS = {
   champ: { name: 'Champion’s jacket', how: 'Win a cup night', need: f => [f.cupWins, 1], o: { top: 'suit', topc: '#17573a', top2: '#f5f4ef', tie: '#c9a24b', vest: false, legs: 'pants', legc: '#c9b28a', shoes: 'oxford', shoec: '#4a2f1c', square: '#c9a24b' } },
+  league: { name: 'Season blazer', how: 'Win a crew season', need: f => [f.seasons, 1], o: { top: 'suit', topc: '#1b2947', top2: '#f5f4ef', tie: '#17573a', vest: false, legs: 'pants', legc: '#e8e2d2', shoes: 'court', shoec: '#1b2947', square: '#17573a', chain: 'thin' } },
   dinner: { name: 'White dinner jacket', how: 'Win a career event', need: f => [f.wins, 1], o: { top: 'suit', topc: '#f1eee6', top2: '#fdfdfb', tie: '#17181b', vest: false, legs: 'pants', legc: '#17181b', shoes: 'oxford', shoec: '#17181b', square: '#a92b2b' } },
   major: { name: 'Major pinstripes', how: 'Win a major in your career', need: f => [f.majors, 1], o: { top: 'suit', topc: '#3a1f4d', top2: '#17181b', stripe: true, vest: true, chain: 'big', legs: 'pants', legc: '#3a1f4d', shoes: 'oxford', shoec: '#17181b', square: '#c9a24b' } },
   ace: { name: 'All white', how: 'Make a hole in one on a real course', need: f => [f.aces, 1], o: { top: 'polo', topc: '#fbfaf6', top2: '#fbfaf6', logo: 'BG', legs: 'pants', legc: '#fbfaf6', belt: '#f1eee6', shoes: 'court', shoec: '#d9dbdd', hat: 'cap', hatc: '#fbfaf6', hatl: 'BG', specs: 'shades' } },
@@ -27,11 +28,11 @@ export const PUTTS = {
 export const KINDS = [['fit', FITS, 'outfit'], ['club', CLUBS, 'clubs'], ['putt', PUTTS, 'putter']];
 const sum = (l, f) => (Array.isArray(l) ? l : []).reduce((a, x) => a + (f(x) || 0), 0);
 export function facts(s, mini) { // s: rounds, career, cups, rivals, duels, marks as saved
-  const f = { rounds: 0, aces: 0, miniAces: 0, miniUnder: 0, birdies: 0, eagles: 0, drive: 0, wins: 0, majors: 0, cups: 0, cupWins: 0, beat: 0, close: 0 }, c = s.career?.stats || {};
+  const f = { rounds: 0, aces: 0, miniAces: 0, miniUnder: 0, birdies: 0, eagles: 0, drive: 0, wins: 0, majors: 0, cups: 0, cupWins: 0, beat: 0, close: 0, seasons: 0 }, c = s.career?.stats || {};
   for (const r of Array.isArray(s.rounds) ? s.rounds : []) { if (!Array.isArray(r.card)) continue; const m = mini(r.c); f.rounds++; if (m && r.p < 0) f.miniUnder++; if (!m) f.drive = Math.max(f.drive, r.dr || 0); for (const [par, n] of r.card) { if (n === 1) f[m ? 'miniAces' : 'aces']++; if (!m) { if (n - par === -1) f.birdies++; if (n - par <= -2) f.eagles++; } } }
   f.aces += c.aces || 0; f.birdies += c.birdies || 0; f.eagles += c.eagles || 0; f.drive = Math.max(f.drive, c.drive || 0); f.wins = c.wins || 0; f.majors = c.majors?.length || 0;
   const M = s.marks || {}; f.close = sum(M.pin, e => e.v <= 36); f.aces += sum(M.pin, e => e.v <= 0); f.drive = Math.floor(Math.max(f.drive, ...(M.drive || []).map(e => (9000 - e.v) / 10)));
-  f.cups = sum(s.cups, () => 1); f.cupWins = sum(s.cups, q => q.me !== false); f.beat = sum(Object.values(s.rivals || {}), r => r.w) + sum(s.duels, d => d.w); return f;
+  f.seasons = sum(s.seasons, q => q.me ? 1 : 0); f.cups = sum(s.cups, () => 1); f.cupWins = sum(s.cups, q => q.me !== false); f.beat = sum(Object.values(s.rivals || {}), r => r.w) + sum(s.duels, d => d.w); return f;
 }
 // Adds what has been earned to have = { 'fit.champ': time }, and returns the new ones.
 export function earn(have, f, t = Date.now()) { const out = []; for (const [k, l] of KINDS) for (const id in l) { const q = l[id], key = `${k}.${id}`; if (!q.need || have[key]) continue; const [a, b] = q.need(f); if (a >= b) { have[key] = t; out.push({ kind: k, id, name: q.name }); } } return out; }

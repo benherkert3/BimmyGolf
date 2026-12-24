@@ -14,7 +14,7 @@ export class Board {
   }
   async take(path, b) {
     if (this.shut || b.length < 29 || b.length > MAX) return; let e; try { e = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(0, 12) }, this.key, b.subarray(12)))); } catch { return; }
-    const [w, id] = path.split('/'); if (this.shut || !e || String(e.w) !== w || !/^r[a-z0-9]{8,14}$/.test(id)) return; this.seen.add(`${path} ${e.p} ${e.u}`); this.on(+w, id, e);
+    const [w, id] = path.split('/'); if (this.shut || !e || String(e.w) !== w || !/^r[a-z0-9]{8,14}$/.test(id)) return; this.seen.add(`${path} ${e.p} ${e.u}`); this.on(/^\d+$/.test(w) ? +w : w, id, e);
   }
   async put(w, id, e) { await this.ready; if (this.shut) return; const iv = crypto.getRandomValues(new Uint8Array(12)), c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, this.key, enc.encode(JSON.stringify(e)))), path = `${w}/${id}`; let out = false; for (const p of this.pipes) out = p.raw(packet(0x31, join(text(`${this.base}/${path}`), iv, c))) || out; if (out) this.seen.add(`${path} ${e.p} ${e.u}`); } // not connected yet: fill() sends it as soon as there is a line
   async clear(w, id) { await this.ready; for (const p of this.pipes || []) p.raw(packet(0x31, text(`${this.base}/${w}/${id}`))); }

@@ -5,7 +5,7 @@ import { loadCourse } from './courses.js';
 import { audio } from './audio.js';
 import { FACES, TAUNTS, DANCES, BASE } from './render/actor.js';
 import { BIMMY, HERK, fix } from './core/looks.js';
-import { trophy } from './render/trophy.js';
+import { move } from './core/special.js'; import { trophy } from './render/trophy.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), pick = a => a[Math.floor(Math.random() * a.length)], tall = () => innerWidth < innerHeight;
 const SNOWY = ['northpole', 9, 'snow', -1], VIEWS = [['pebble', 6, 'evening'], ['augusta', 11, 'morning'], ['sawgrass', 16, 'morning']];
 export class Stage {
@@ -31,7 +31,7 @@ export class Stage {
       if (this.solo) this.solo.g.visible = false; if (!this.pair) { const s = b => ({ ...b, wearing: 0 }); this.pair = [w.join(s(BIMMY), 'pocket', { sound: audio.vape }), w.join(s(HERK), 'cane', { sound: audio.vape })]; this.pair[0].act.o.idle = this.pair[1].act.o.idle = false; this.slide = [0, 0]; this.vel = [0, 0]; this.wait = 2.6; Promise.all(this.pair.map(g => g.ready)).then(() => { this.wait = 1.6; this.pair?.forEach(g => this.photo?.(g.look, () => this.shoot(g))); }).catch(() => { }); }
       this.pair.forEach(g => g.g.visible = !!g.g.userData.ready);
     } else {
-      this.pair?.forEach(g => g.g.visible = false); if (!this.solo) { this.solo = w.join(this.look, 'both', {}); this.solo.act.o.idle = true; const g = this.solo; g.ready.then(() => this.solo === g && g.built === g.look && this.photo?.(g.look, () => this.shoot(g))); } else this.dress(this.look); this.solo.g.visible = true;
+      this.pair?.forEach(g => g.g.visible = false); if (!this.solo) { this.solo = w.join(this.look, 'both', { sound: audio.vape }); this.solo.act.o.idle = true; const g = this.solo; g.ready.then(() => this.solo === g && g.built === g.look && this.photo?.(g.look, () => this.shoot(g))); } else this.dress(this.look); this.solo.g.visible = true;
     }
     this.snap = true;
   }
@@ -54,7 +54,9 @@ export class Stage {
   }
   stand(b) { if (this.solo) { this.solo.act.set(b); } }
   hold(id) { const g = this.solo; if (!g) return; g.setClub({ id }); g.act.set('cane'); } // show off a club
-  react(n) { this.solo?.act.play(n); }
+  // Their special, as soon as the golfer who was picked is the one standing there.
+  flaunt() { this.trick = this.look.id; }
+  react(n) { this.trick = null; this.solo?.act.play(n); }
   bind() { const c = this.w.r.domElement; let x = null; c.addEventListener('pointerdown', e => { if (this.on) { x = e.clientX; audio.unlock(); if (this.mode === 'pair') this.poke(e); } }); addEventListener('pointermove', e => { if (x !== null && this.mode === 'solo') { this.spin += (e.clientX - x) * .011; x = e.clientX; } }); addEventListener('pointerup', () => x = null); }
   // Tap one of them and they react.
   poke(e) { if (!this.pair) return; let best = null; this.pair.forEach((g, i) => { const p = g.g.position, q = this.w.project({ x: p.x, y: p.y + 1.1, z: p.z }), d = Math.hypot(q.x - e.clientX, (q.y - e.clientY) * .5); if (q.ok && d < 110 && (!best || d < best.d)) best = { i, d }; }); if (best && !this.pair[best.i].act.busy) { this.pair[best.i].act.play(pick(['tongue', 'wink', 'flex', 'laugh', 'goofy', 'shrug'])); this.wait = 3; } }
@@ -76,7 +78,7 @@ export class Stage {
   tick(dt, t) {
     if (!this.on || !this.f || !this.u || this.w.f !== this.f) return; this.tags(dt); const w = this.w, f = this.f, F = this.frame(), T = tall(), solo = this.mode === 'solo';
     if (this.mode === 'group') { if (this.line) this.celebrate(dt); }
-    else if (solo) { if (this.solo) { w.put(this.solo, this.c.x, this.c.z, F.face + this.spin); this.solo.g.visible = !!this.solo.g.userData.ready; } }
+    else if (solo) { if (this.solo) { const g = this.solo; if (this.trick && g.g.userData.ready && g.built === g.look && g.look.id === this.trick) { this.trick = null; g.act.play(move(g.look).act); } w.put(this.solo, this.c.x, this.c.z, F.face + this.spin); this.solo.g.visible = !!this.solo.g.userData.ready; } }
     else if (this.pair) { this.direct(dt); this.pair.forEach((g, i) => { this.vel[i] += (-this.slide[i] * 9 - this.vel[i] * 5.2) * dt; this.slide[i] += this.vel[i] * dt; const z = (i ? .47 : -.47) + this.slide[i]; w.put(g, this.c.x + F.sx * -z, this.c.z + F.sz * -z, F.face + (i ? .16 : -.16)); g.g.visible = !!g.g.userData.ready; }); }
     const grp = this.mode === 'group', face = solo && this.zoom === 'face', wide = Math.max(1, 1.62 / (innerWidth / innerHeight)), d = solo ? (face ? 1.55 : T ? 6.1 : 3.7) : T ? 4.1 : 3.75 * wide, sway = Math.sin(t * .13) * (solo ? .05 : .22), side = T ? 0 : solo ? (face ? .42 : 1.02) : 1.12, ly = face ? (T ? 1.36 : 1.60) : T ? (solo ? -.70 : .12) : 1.02, G = grp ? { d: T ? 5.9 : 5.2, side: T ? 0 : 1.35, ly: T ? -.75 : 1.0 } : null, h = face ? 1.66 : T ? 1.25 : 1.28;
     // On wide screens the golfers stand to one side, leaving room for the menu.
