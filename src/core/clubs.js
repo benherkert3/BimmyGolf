@@ -2,6 +2,7 @@
 import { launch, speedFor } from './physics.js';
 import { SURF } from './field.js';
 import { clamp, lerp, YD } from './rng.js';
+import { FAR, TRUE } from './special.js';
 const D = Math.PI / 180;
 // carry in yards for a tour-average player, launch in degrees, spin in rpm
 export const CLUBS = [
@@ -28,7 +29,7 @@ export const SHOTS = {
 };
 export const clubById = id => CLUBS.find(c => c.id === id);
 export const NEUTRAL = { power: 70, accuracy: 70, irons: 70, short: 70, putting: 70, recovery: 70 };
-export const powerScale = a => lerp(.78, 1.07, clamp(a.power / 100)); // 74 = table distance
+export const powerScale = a => lerp(.78, 1.07, clamp(a.power / 100)) * (a.boost ? FAR : 1); // 74 = table distance
 const cache = new Map();
 export function speedForCarry(carryM, la, rpm, full) {
   const k = `${carryM.toFixed(1)}|${la.toFixed(3)}|${rpm | 0}`; if (cache.has(k)) return cache.get(k);
@@ -47,15 +48,15 @@ export function maxCarry(club, attr, surf = 'fairway', shot = 'full') {
 // swing: { power 0..1.1, dev -1..1 (path error, + = right), tempo -1..1 }
 // opts: { club, shot, aim (radians), shape -1..1 (+ = fade right), surf, slope [right, forward], attr, assist 0..1, putt max metres }
 export function makeShot(pos, swing, o, random = Math.random) {
-  const { club, attr } = o, S = SURF[o.surf] || SURF.fairway, g = () => (random() + random() + random() - 1.5) / 1.5;
+  const { club, attr } = o, calm = attr.boost ? TRUE : 1, S = SURF[o.surf] || SURF.fairway, g = () => (random() + random() + random() - 1.5) / 1.5;
   if (club.id === 'P') {
-    const skill = attr.putting / 100, off = (swing.dev * lerp(4.6, 1.15, skill) + g() * lerp(1.5, .2, skill)) * D * (1 - .45 * o.assist);
-    const dist = o.puttMax * swing.power * (1 + swing.tempo * .05 * (1 - .5 * skill) + g() * lerp(.16, .03, skill)), v = Math.sqrt(2 * o.puttDecel * Math.max(dist, .02));
+    const skill = attr.putting / 100, off = calm * (swing.dev * lerp(4.6, 1.15, skill) + g() * lerp(1.5, .2, skill)) * D * (1 - .45 * o.assist);
+    const dist = o.puttMax * swing.power * (1 + calm * (swing.tempo * .05 * (1 - .5 * skill) + g() * lerp(.16, .03, skill))), v = Math.sqrt(2 * o.puttDecel * Math.max(dist, .02));
     const b = launch(pos, v, 0, o.aim + off, 0, 0); b.state = 'roll'; b.vy = 0; return b;
   }
   const sh = SHOTS[o.shot || 'full'], wedge = o.shot === 'chip' || o.shot === 'flop' || club.carry < 125, rough = S.err > 1.05;
   const skill = (club.carry > 210 ? attr.accuracy : wedge ? attr.short : attr.irons) / 100, rec = attr.recovery / 100;
-  let err = club.err * lerp(2.45, .5, skill) * (rough ? 1 + (S.err * Math.max(1, club.lie) - 1) * lerp(1.2, .5, rec) : club.lie > 1.5 && o.surf !== 'tee' ? 1.25 : 1) * (1 - .4 * o.assist);
+  let err = club.err * lerp(2.45, .5, skill) * (rough ? 1 + (S.err * Math.max(1, club.lie) - 1) * lerp(1.2, .5, rec) : club.lie > 1.5 && o.surf !== 'tee' ? 1.25 : 1) * (1 - .4 * o.assist) * calm;
   if (swing.power > 1) err *= 1 + (swing.power - 1) * 7;
   const dev = swing.dev * (1 + .35 * Math.abs(swing.tempo)), [sr, sf] = o.slope || [0, 0];
   const yards = maxCarry(club, attr, o.surf, o.shot) * swing.power * (1 + swing.tempo * .045 - Math.abs(dev) * .05 + g() * .024 * err);

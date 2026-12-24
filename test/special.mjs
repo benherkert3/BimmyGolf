@@ -1,0 +1,9 @@
+// Special swings: how many you get, and that a boosted swing goes further and straighter.
+import assert from 'node:assert/strict'; import { HOUSE } from '../src/core/looks.js'; import { allowance, spent, SPECIAL, words, FAR } from '../src/core/special.js'; import { clubById, makeShot, maxCarry, NEUTRAL } from '../src/core/clubs.js'; import * as Shot from '../src/core/shots.js'; import { rng } from '../src/core/rng.js';
+assert.deepEqual([18, 9, 6, 3, 1, 0].map(allowance), [6, 3, 2, 1, 1, 0]);
+assert.equal([Shot.HOLED, Shot.WET, Shot.OUT, Shot.TAPIN, Shot.PICKED, Shot.OPEN].filter(f => f & SPECIAL).length, 0, 'the mark is its own');
+const up = { ...NEUTRAL, boost: true }, p = { x: 0, y: 0, z: 0 }; for (const c of ['D', '7i', 'SW']) assert.ok(Math.abs(maxCarry(clubById(c), up) / maxCarry(clubById(c), NEUTRAL) - FAR) < 1e-9);
+const wide = (attr, club, surf) => { const r = rng('w'); let s = 0; for (let i = 0; i < 400; i++) { const b = makeShot(p, { power: .7, dev: r.range(-.5, .5), tempo: 0 }, { club: clubById(club), shot: 'full', aim: 0, surf, attr, assist: .3, puttMax: 10, puttDecel: 1 }, r); s += Math.abs(Math.atan2(b.vx, -b.vz)); } return s / 400; };
+for (const [c, l] of [['D', 'tee'], ['7i', 'rough'], ['P', 'green']]) { const k = wide(up, c, l) / wide(NEUTRAL, c, l); console.log(c, 'misses by', k.toFixed(2), 'of a normal swing'); assert.ok(k < .45); }
+const rec = { seed: 7, club: 'D', lie: 'tee', power: 1, cup: 1, v: { vx: 1, vy: 2, vz: 3, wx: 0, wy: 0, wz: 0 }, next: { x: 1, z: 2 }, strokes: 1, flags: SPECIAL | Shot.WET }, back = Shot.fromText(Shot.toText(rec)); assert.equal(back.flags, SPECIAL | Shot.WET); assert.equal(spent([back, { flags: 1 }, back]), 2);
+assert.equal(words(HOUSE.find(h => h.name === 'Gary Chalmers')).act, 'chug'); for (const id of ['bimmy', 'herk', 'necco', 'custom']) assert.equal(words({ id }).act, 'rip'); console.log('special swings ok');

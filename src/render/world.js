@@ -113,6 +113,8 @@ export class World {
   grid(v) { this.terrain.userData.u.uGrid.value = v; }
   placeBall(b) { const p = this.ball.position, dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz); if (d > 1e-5 && d < 3) this.ball.quaternion.premultiply((this.bq ??= new THREE.Quaternion()).setFromAxisAngle((this.bv ??= V()).set(dz / d, 0, -dx / d), Math.min(1.1, d / .02135))); p.set(b.x, b.y, b.z); }
   address(b, aim, club) { if (this.fans) crowd.clear(b, aim, this.fans, Math.hypot(b.x - this.f.pin.x, b.z - this.f.pin.z)); this.put(this.golfer, b.x, b.z, -aim); if (this.pre) return this.golfer.setClub(club); this.golfer.address(); this.golfer.setClub(club); }
+  // Everything goes a little soft and swimmy. beer: warm instead of green.
+  haze(v, beer) { if (this.hzTo === v) return; this.hzTo = v; const e = document.querySelector('#haze'); if (e) { if (v) e.classList.toggle('beer', !!beer); e.classList.toggle('on', !!v); } this.still ??= matchMedia('(prefers-reduced-motion:reduce)'); }
   // The golfer waits behind the ball, does something, then steps up. Any swing cuts it short.
   before(act, sound) { const g = this.golfer, a = new Actor(g, 'ready', { smoke: this.smoke, sound, idle: false, at: [-.82, .85], turn: -1.05 }); this.pre = a; g.sw.f = null; g.sw.ph = 0; a.next = 99; const go = () => a.walk(-.78, .05, 0, () => this.stepUp(.5), 1.05); if (act) a.play(act, 1, go); else { a.play('look', 1, go); a.left = .7; a.q = []; } }
   drip(dt) { // drops landing on the ground around the camera
@@ -137,6 +139,7 @@ export class World {
     const fo = this.focus || this.ball.position; this.sun.target.position.copy(fo); this.sun.position.copy(fo).addScaledVector(this.sunDir || V(0, 1, 0), 28); this.trail.material.uniforms.uAsp.value = this.cam.aspect;
     if (this.golfer.g.visible) this.golfer.update(dt); for (const g of this.cast) if (g.g.visible) g.update(dt); for (const g of [this.golfer, ...this.cast]) if (g.g.visible && g.look?.odor) this.fx.whiff(g, dt, this.clock = (this.clock || 0) + dt); this.fx.update(dt, this.cam, innerHeight * this.dpr);
     this.mirror.render(this.scene, this.cam, this.water?.userData.planes, [this.water, this.grass, this.rain, ...(this.quality > 1 ? [] : [this.fans, this.focus ? null : this.golfer.g]), this.trail, this.aim, this.line, ...this.fx.objs].filter(Boolean));
+    { const h = this.hz = (this.hz || 0) + ((this.hzTo || 0) - (this.hz || 0)) * (1 - Math.exp(-dt * 1.8)); if (this.post) { const u = this.post.mOut.uniforms; u.uH.value = h < .004 ? 0 : h; u.uW.value = this.still?.matches ? 0 : t; } }
     if (this.post) this.post.render(this.scene, this.cam); else this.r.render(this.scene, this.cam);
   }
   project(p) { const v = V(p.x, p.y, p.z).project(this.cam); return { x: (v.x * .5 + .5) * innerWidth, y: (-v.y * .5 + .5) * innerHeight, ok: v.z < 1 }; }

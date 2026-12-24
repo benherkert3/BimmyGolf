@@ -1,6 +1,6 @@
 // Does the club stay out of the ground while golfers stand around, on flat ground and on slopes, through every idle action?
 import * as THREE from 'three'; import { Golfer } from '../src/render/golfer.js'; import { Actor, ACTS } from '../src/render/actor.js';
-const g = Object.create(Golfer.prototype), V = () => new THREE.Vector3(); for (const k of ['shaft', 'grip', 'pen']) g[k] = new THREE.Object3D(); g.heads = { wood: new THREE.Object3D() }; g.kind = 'wood'; g.parts = []; g.pens = [{}, {}]; g.fd = 0;
+const g = Object.create(Golfer.prototype), V = () => new THREE.Vector3(); for (const k of ['shaft', 'grip', 'pen', 'beer']) g[k] = new THREE.Object3D(); g.heads = { wood: new THREE.Object3D() }; g.kind = 'wood'; g.parts = []; g.pens = [{}, {}]; g.fd = 0;
 const BN = ['hip', 'spine', 'chest', 'neck', 'head', ...['L', 'R'].flatMap(k => ['ua', 'fa', 'hd', 'th', 'sh', 'ft'].map(n => n + k))]; g.b = Object.fromEntries(BN.map(n => [n, new THREE.Object3D()])); g.bones = Object.values(g.b); g.express = () => {};
 let bad = 0, worst = 9, at = '', jump = 0, jat = '';
 for (const len of [1.13, .97, .86]) for (const [sx, sz] of [[0, 0], [.12, .08], [-.12, .1], [.1, -.14]]) for (const base of ['cane', 'ready']) for (const act of Object.keys(ACTS)) for (const d of [1, -1]) {

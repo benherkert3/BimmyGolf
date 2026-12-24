@@ -18,11 +18,11 @@ export class Post {
       void main(){ float c=z(vUv),s=0.,w=0.; for(int j=-2;j<2;j++)for(int i=-2;i<2;i++){ vec2 u=vUv+(vec2(i,j)+.5)*uT; float k=max(1.-abs(z(u)-c)/(c*.03+.05),0.)+.001; s+=texture2D(tA,u).r*k; w+=k; } gl_FragColor=vec4(vec3(s/w),1.); }`);
     this.mDown = M({ tA: T(), uT: V2(), uK: { value: 0 } }, `uniform sampler2D tA; uniform vec2 uT; uniform float uK; vec3 s(vec2 o){ vec3 c=min(texture2D(tA,vUv+o*uT).rgb,vec3(12.)); if(uK>.5){ float l=max(c.r,max(c.g,c.b)); c*=smoothstep(.95,2.2,l); } return c; } void main(){ gl_FragColor=vec4((s(vec2(-1.))+s(vec2(1.,-1.))+s(vec2(-1.,1.))+s(vec2(1.))+s(vec2(0.))*2.)/6.,1.); }`);
     this.mUp = M({ tA: T(), tB: T(), uT: V2() }, `uniform sampler2D tA,tB; uniform vec2 uT; void main(){ vec3 c=texture2D(tA,vUv).rgb*4.; for(int j=-1;j<2;j+=2)for(int i=-1;i<2;i+=2){ c+=texture2D(tA,vUv+vec2(i,j)*uT).rgb*2.; } c+=(texture2D(tA,vUv+vec2(uT.x*1.6,0.)).rgb+texture2D(tA,vUv-vec2(uT.x*1.6,0.)).rgb+texture2D(tA,vUv+vec2(0.,uT.y*1.6)).rgb+texture2D(tA,vUv-vec2(0.,uT.y*1.6)).rgb); gl_FragColor=vec4(c/16.+texture2D(tB,vUv).rgb,1.); }`);
-    this.mOut = M({ tC: { value: this.main.texture }, tAO: T(), tG: T(), uAO: { value: 1 }, uAsp: { value: 1 } }, `uniform sampler2D tC,tAO,tG; uniform float uAO,uAsp;
-      void main(){ vec3 c=texture2D(tC,vUv).rgb; float ao=mix(1.,texture2D(tAO,vUv).r,uAO); c*=mix(vec3(ao),vec3(1.),smoothstep(.6,2.5,dot(c,vec3(.33)))*.5); c+=texture2D(tG,vUv).rgb*.16;
+    this.mOut = M({ tC: { value: this.main.texture }, tAO: T(), tG: T(), uAO: { value: 1 }, uAsp: { value: 1 }, uH: { value: 0 }, uW: { value: 0 } }, `uniform sampler2D tC,tAO,tG; uniform float uAO,uAsp,uH,uW;
+      void main(){ vec2 p=vUv; vec3 c; if(uH>0.){ vec2 e=vUv-.5; p+=uH*.0032*vec2(sin(vUv.y*9.+uW*1.1),cos(vUv.x*8.+uW*.9))*(1.-4.*e.x*e.x)*(1.-4.*e.y*e.y); vec2 s=e*uH*.0034*dot(e,e)*4.; c=vec3(texture2D(tC,p-s).r,texture2D(tC,p).g,texture2D(tC,p+s).b); } else c=texture2D(tC,vUv).rgb; float ao=mix(1.,texture2D(tAO,p).r,uAO); c*=mix(vec3(ao),vec3(1.),smoothstep(.6,2.5,dot(c,vec3(.33)))*.5); c+=texture2D(tG,p).rgb*(.16+.12*uH);
         vec2 q=(vUv-.5)*vec2(min(uAsp,1.),min(1./uAsp,1.)); c*=1.-dot(q,q)*.42; gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>
-        vec3 o=gl_FragColor.rgb; float l=dot(o,vec3(.2126,.7152,.0722)); o=mix(vec3(l),o,.94); o=mix(o,o*o*(3.-2.*o),.10); gl_FragColor.rgb=o;
+        vec3 o=gl_FragColor.rgb; float l=dot(o,vec3(.2126,.7152,.0722)); o=mix(vec3(l),o,.94+.20*uH); o=mix(o,o*o*(3.-2.*o),.10); gl_FragColor.rgb=o;
         #include <colorspace_fragment>
       }`);
   }

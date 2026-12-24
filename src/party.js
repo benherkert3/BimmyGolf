@@ -6,6 +6,7 @@ import { LEVELS } from './play.js';
 import { nextUp, honours, decided } from './core/match.js';
 import { HOLED, OPEN, PICKED, TAPIN } from './core/shots.js';
 import { vapes } from './core/looks.js';
+import { SPECIAL, spent, words } from './core/special.js';
 import { audio } from './audio.js';
 import * as Con from './core/contest.js';
 import * as Bets from './core/bets.js';
@@ -18,7 +19,7 @@ export class Party {
   // kind 'cpu': the computer plays for them, on this device. In 2v2 every player has a team, 0 or 1.
   // o: { players: [{ id, name, look, level, kind: 'me' | 'cpu' | 'far' | 'ghost', holes? }], order: 'shot' | 'hole' | 'together', game, handoff(p, go), onHole(), onChange(), send(state), resume }
   constructor(play, o) {
-    Object.assign(this, o); if (T.isTeam(this.game) && this.players.length === 4) { const s = T.sides(this.pairing); this.team = this.game; this.players.forEach((p, i) => p.team = s[i]); this.T = []; } this.play = play; this.w = play.w; this.hud = play.hud; this.me = this.players.filter(p => p.kind === 'me'); this.cards = this.players.map(p => p.card = p.card || []); this.players.forEach(p => p.side ??= []); this.rivals = new Rivals(this.w, $('#names')); this.players.forEach((p, i) => { p.i = i; p.colour = COLOURS[i % 4]; this.rivals.add(p.id, p.name, p.colour); }); this.last = null; this.own = this.w.golfer; this.contest = Con.isContest(this.game) ? this.game : null; if (this.contest) this.rivals.add('mark', '', '#7dffc0');
+    Object.assign(this, o); if (T.isTeam(this.game) && this.players.length === 4) { const s = T.sides(this.pairing); this.team = this.game; this.players.forEach((p, i) => p.team = s[i]); this.T = []; } this.play = play; this.w = play.w; this.hud = play.hud; this.me = this.players.filter(p => p.kind === 'me'); this.cards = this.players.map(p => p.card = p.card || []); this.players.forEach(p => { p.side ??= []; p.sp ??= []; }); this.rivals = new Rivals(this.w, $('#names')); this.players.forEach((p, i) => { p.i = i; p.colour = COLOURS[i % 4]; this.rivals.add(p.id, p.name, p.colour); }); this.last = null; this.own = this.w.golfer; this.contest = Con.isContest(this.game) ? this.game : null; if (this.contest) this.rivals.add('mark', '', '#7dffc0');
   }
   async ready() { // build everyone before the first tee
     const real = this.players.filter(p => p.kind !== 'ghost' && (this.order !== 'together' || p.kind === 'me')); await Promise.all(real.map(async p => { const g = p.g = new Golfer(p.look, { fine: this.w.quality > 1 && real.length < 3 }); g.g.visible = false; this.w.scene.add(g.g); await g.ready; }));
@@ -39,7 +40,7 @@ export class Party {
   get k() { return this.play.k; }
   hole(play) {
     const f = play.f; for (const p of this.players) { p.st = fresh({ ...f.teePos }); if (p.g) this.rest(p); } this.rivals.field(f, play.wind, play.o.course.green); if (this.top) { this.rivals.set('mark', this.top.ball); this.rivals.l.get('mark').e.firstChild.textContent = `${this.players.length > 1 ? `${this.top.name}: ` : 'Best: '}${Con.text(this.contest, this.top.v)}`; } this.sheet = false; this.last = null; this.first = honours(this.cards, this.k); if (this.team) { const o = this.lead = honours(this.view().cards, this.k); if (this.team === 'best') this.first.sort((a, b) => o.indexOf(this.players[a].team) - o.indexOf(this.players[b].team)); this.T = [0, 1].map(() => ({ n: 0 })); } this.over = false; this.say(null);
-    for (const p of this.players) if (p.kind === 'ghost') p.st.recs = p.holes[this.k] || []; else if (p.kind === 'far') this.absorb(p, true); if (this.resume) { const R = this.resume; this.resume = null; for (const p of this.players) if (R[p.id]?.length) { p.st.recs = R[p.id]; for (const r of p.st.recs) this.apply(p, r); } } this.pair(true); this.share(); this.board();
+    for (const p of this.players) if (p.kind === 'ghost') p.st.recs = p.holes[this.k] || []; else if (p.kind === 'far') this.absorb(p, true); if (this.resume) { const R = this.resume; this.resume = null; for (const p of this.players) if (R[p.id]?.length) { p.st.recs = R[p.id]; for (const r of p.st.recs) this.apply(p, r); } } for (const p of this.players) p.sp[this.k] = spent(p.st.recs); /* special swings used, hole by hole */ this.pair(true); this.share(); this.board();
   }
   // ---- 2v2 scramble: after both partners have hit, both carry on from the better ball
   pair(quiet) {
@@ -64,7 +65,7 @@ export class Party {
     const p = this.players[i], new_ = this.last !== p; this.up = p; this.board(); this.scene(p); if (p.kind === 'far') { this.news = use; return this.follow(p); }
     const go = () => { if (this.ended) return; this.last = p; this.load(p); this.play.setup(); const cpu = p.kind === 'cpu'; if (cpu) this.play.auto(p.level); this.say((use ? use + '\n' : '') + (cpu ? `${p.name}'s shot` : this.players.length > 1 && (this.me.length > 1 || this.order !== 'together') ? (this.me.length > 1 ? `${p.name} to play` : 'Your turn') : '') || null, use ? 3200 : 2200); }; if (new_ && p.kind === 'me' && this.me.length > 1 && this.handoff && this.held !== p) { this.play.state = 'wait'; this.play.hud.show(false); this.look(p); this.handoff(p, () => { this.held = p; go(); }); } else go();
   }
-  load(p) { const P = this.play, s = p.st; this.w.swap(p.g); P.L = p.kind === 'cpu' ? { ...LEVELS.standard, wind: true } : LEVELS[p.level] || LEVELS.standard; P.o.level = p.level; P.ball = { ...s.ball }; P.strokes = s.strokes; P.stats = s.stats; P.recs = s.recs; P.o.vape = vapes(p.look.id); P.sour = p.sour; P.since = p.since; }
+  load(p) { const P = this.play, s = p.st; this.w.swap(p.g); P.L = p.kind === 'cpu' ? { ...LEVELS.standard, wind: true } : LEVELS[p.level] || LEVELS.standard; P.o.level = p.level; P.ball = { ...s.ball }; P.strokes = s.strokes; P.stats = s.stats; P.recs = s.recs; P.o.vape = vapes(p.look.id); P.sour = p.sour; P.since = p.since; P.spent = p.sp.reduce((a, n) => a + (n || 0), 0); }
   keep(p) { const P = this.play; p.st.strokes = P.strokes; p.st.stats = P.stats; p.st.ball = { ...P.ball }; p.sour = P.sour; p.since = P.since; }
   look(p) { const P = this.play; P.ball = { ...p.st.ball }; this.w.placeBall({ ...P.ball, y: P.ball.y + .0213 }); const a = Math.atan2(P.f.pin.x - P.ball.x, -(P.f.pin.z - P.ball.z)); this.w.want(...this.w.behind(P.ball, a, 6.5, 2.4, 20, 0), 3); }
   // Everyone else stands and watches, or shows as a ball on the grass.
@@ -78,7 +79,7 @@ export class Party {
   }
   rest(p) { if (!p.g) return; p.g.g.visible = false; this.w.cast = this.w.cast.filter(q => q !== p.g); }
   // ---- shots from this device
-  launched(r) { const p = this.up || this.me[0]; if (this.order === 'together') p.st.strokes = this.play.strokes; this.share(); if (this.order === 'together') for (const g of this.players) if (g.kind === 'ghost') this.ghost(g, p.st.recs.length - 1); }
+  launched(r) { const p = this.up || this.me[0]; if (this.order === 'together') p.st.strokes = this.play.strokes; p.sp[this.k] = spent(p.st.recs); this.share(); if (this.order === 'together') for (const g of this.players) if (g.kind === 'ghost') this.ghost(g, p.st.recs.length - 1); }
   settled(r) { const p = this.up || this.me[0]; this.keep(p); if (p.call) { p.call = false; const w = !!(r.flags & HOLED) && !(r.flags & (PICKED | TAPIN)); p.side[this.k] = w ? 1 : -1; const n = this.players.length > 2 ? ' from everyone' : ''; this.say(w ? `Double! ${p.name} takes another ${Bets.cash(this.bet)}${n}` : `Missed. ${p.name} pays ${Bets.cash(this.bet)}${n ? ' to everyone' : ''}`, 3200); } this.pair(); this.share(); this.board(); }
   holed(h) { // called by the round when a local ball is finished
     const p = this.up || this.me[0]; if (this.team !== 'scramble') { this.keep(p); p.st.done = true; p.card[this.k] = h.strokes; (p.sheet ??= []).push(h); this.scored(p); } if (p.kind === 'cpu') this.crow(p, h); this.share(); this.board(); const run = this.play.run; this.play.later(() => { if (this.ended || this.play.run !== run) return; this.w.focus = null; this.w.nearHint = undefined; this.turn(); }, this.contest ? 2100 : h.strokes < h.par ? 3600 : 2300);
@@ -92,7 +93,7 @@ export class Party {
   // They have already moved on: take their score for this hole as it stands.
   passed(p) { const n = p.net; if (!n || p.st.done) return p.st.done; if (n.k > this.k || n.over) { const v = n.card[this.k]; p.st.done = p.st.passed = true; p.card[this.k] = v ?? (this.contest ? Con.MISS : this.play.h.par + 5); p.st.strokes = p.card[this.k]; return true; } return false; }
   absorb(p, quick) { // catch up with everything they have sent for this hole
-    const n = p.net; if (!n || this.passed(p) || n.k !== this.k) return; p.st.recs = n.recs; const f = this.play.f; while (p.st.seen < n.recs.length) { const r = n.recs[p.st.seen]; if (r.flags & OPEN) break; const from = { ...p.st.ball }; this.apply(p, r); if (!quick) this.rivals.fly(p.id, r, from, () => this.board()); } if (quick && p.st.strokes && !p.st.done) this.rivals.set(p.id, p.st.ball);
+    const n = p.net; if (!n || this.passed(p) || n.k !== this.k) return; p.st.recs = n.recs; const f = this.play.f; while (p.st.seen < n.recs.length) { const r = n.recs[p.st.seen]; if (r.flags & OPEN) break; const from = { ...p.st.ball }; this.apply(p, r); if (!quick && r.flags & SPECIAL) this.hud.toast(`${p.name} is ${words(p.look).on.toLowerCase()}`); if (!quick) this.rivals.fly(p.id, r, from, () => this.board()); } if (quick && p.st.strokes && !p.st.done) this.rivals.set(p.id, p.st.ball);
   }
   follow(p) { // watch the next shot of an online player
     const P = this.play; this.last = p; if (this.passed(p)) { this.wait = null; return this.turn(); } const r = p.net?.k === this.k ? p.net.recs[p.st.seen] : null;
@@ -120,7 +121,7 @@ export class Party {
   get allIn() { return this.players.every(p => p.gone || p.st.done || this.passed(p)); }
   get complete() { return this.k >= this.play.o.holes.length - 1 || (v => decided(v.game, v.cards, this.play.o.holes.length))(this.view()); }
   next() { const P = this.play; this.sheet = false; if (this.complete) return true; P.k++; P.hole(); return false; }
-  share(over) { if (!this.send) return; const m = this.me[0]; const cpu = this.players.filter(p => p.kind === 'cpu').map(p => ({ id: p.id, card: p.card, recs: p.st.recs })); this.send({ k: this.k, card: m.card, side: m.side, recs: m.st.recs, over: !!over, ...(cpu.length ? { cpu } : {}) }); }
+  share(over) { if (!this.send) return; const m = this.me[0]; const cpu = this.players.filter(p => p.kind === 'cpu').map(p => ({ id: p.id, card: p.card, sp: p.sp, recs: p.st.recs })); this.send({ k: this.k, card: m.card, side: m.side, sp: m.sp, recs: m.st.recs, over: !!over, ...(cpu.length ? { cpu } : {}) }); }
   // ---- on screen
   tick(dt) { this.betBtn(); if (this.pop && ((this.pop.t -= dt) < 0 || this.sheet || !['aim', 'wait', 'paused'].includes(this.play.state))) this.pop.off(); this.rivals.tick(dt); this.rivals.draw(this.play.state === 'swing' || this.play.state === 'intro' || this.sheet); }
   say(t, ms) { const e = $('#turn'); clearTimeout(this.st); e.hidden = !t; if (t) { e.textContent = t; if (ms) this.st = setTimeout(() => e.hidden = true, ms); } }

@@ -11,11 +11,12 @@
 <body>
 <canvas id="view"></canvas><canvas id="fx"></canvas>
 <div id="pinTag" class="tag" hidden><b></b></div><div id="landTag" class="tag land" hidden><b></b></div>
+<div id="haze" aria-hidden="true"></div>
 <div id="hud" hidden>
   <div class="tl"><div class="plate"><b id="hNo">1</b><div><span id="hPar"></span><span id="hYd"></span></div><div class="now"><span id="stroke"></span><b id="total"></b></div></div>
     <button id="mini" aria-label="Open hole map"><canvas></canvas></button></div>
   <div class="tr"><div class="plate wind"><svg id="windArrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l6 9h-4v11h-4V11H6z" fill="currentColor"/></svg><b id="windMph"></b><span>mph</span></div><button id="btnZoom" class="plate ic" aria-label="Zoom out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.2"/><path d="M15.3 15.3L20 20M7.8 10.5h5.4"/><path id="zoomPlus" d="M10.5 7.8v5.4"/></svg></button><button id="btnMenu" class="plate ic" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M7 5h3v14H7zM14 5h3v14h-3z" fill="currentColor"/></svg></button></div>
-  <div class="bottom plate"><div class="dist"><b id="toPin"></b><span id="rise"></span><span id="lie"></span></div>
+  <div class="bottom plate"><button id="btnSpecial" class="plate" aria-pressed="false" hidden><b></b><span></span></button><div class="dist"><b id="toPin"></b><span id="rise"></span><span id="lie"></span></div>
     <div class="clubs"><button id="clubPrev" aria-label="Longer club"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div><b id="clubName"></b><span id="clubYd"></span></div><button id="clubNext" aria-label="Shorter club"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
     <div class="shotwrap"><div id="shotPanel" class="plate" hidden></div><button id="btnShot"></button></div></div>
 </div>
