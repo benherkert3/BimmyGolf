@@ -19,7 +19,7 @@ export const LEVELS = {
 export class Play {
   constructor(world, hud) { this.w = world; this.hud = hud; this.state = 'idle'; this.speed = 1; this.bind(); }
   // o: { course, holes: [index], attr, level, wind: {mph, angle}, tod, seed, stimp, practice, onHole(i, strokes, stats), onDone() }
-  start(o) { this.o = o; this.viewing = null; this.run = (this.run || 0) + 1; this.since = undefined; this.sour = false; if (this.pal) { this.w.leave(this.pal); this.pal = null; } if (o.pal) { this.pal = this.w.join(o.pal, Math.random() < .5 ? 'cane' : 'pocket', { light: true }); this.pal.g.visible = false; } this.L = LEVELS[o.level]; this.k = o.from || 0; this.hole(); }
+  start(o) { this.w.lens(true); this.o = o; this.viewing = null; this.run = (this.run || 0) + 1; this.since = undefined; this.sour = false; if (this.pal) { this.w.leave(this.pal); this.pal = null; } if (o.pal) { this.pal = this.w.join(o.pal, Math.random() < .5 ? 'cane' : 'pocket', { light: true }); this.pal.g.visible = false; } this.L = LEVELS[o.level]; this.k = o.from || 0; this.hole(); }
   stop() { this.due = this.sink = null; this.hud.skip(null); this.state = 'idle'; this.viewing = null; this.run = (this.run || 0) + 1; this.o?.party?.end(); this.w.setAim(null); this.w.setLine(null); this.w.pre = null; if (this.pal) { this.w.leave(this.pal); this.pal = null; } this.hud.show(false); }
   hole() {
     this.due = this.sink = null; this.hud.skip(null);

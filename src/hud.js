@@ -36,7 +36,7 @@ export class Hud {
   flying(p, sw) { this.root.classList.add('quiet'); setTimeout(() => this.clear(), 550); const path = Math.abs(sw.ang) < 2.2 ? 'Straight' : `${Math.round(Math.abs(sw.ang))}° ${sw.ang > 0 ? 'right' : 'left'}`, t = sw.tempo > .15 ? 'rushed' : sw.tempo < -.15 ? 'slow' : 'good tempo'; const e = $('#swingInfo'); e.hidden = false; e.innerHTML = `<b>${Math.round(sw.power * 100)}%</b><span>${path}</span><span>${t}</span>`; e.className = Math.abs(sw.dev) < .06 && !sw.tempo ? 'pure' : ''; }
   live(p) { const b = p.b, e = $('#live'); e.hidden = p.putting; if (!p.putting) e.textContent = this.d(Math.hypot(b.x - p.from.x, b.z - p.from.z)); }
   skip(t) { if (this.sk === t) return; this.sk = t; const e = $('#skip'); if (t) e.textContent = t; e.className = t ? 'on' : ''; }
-  call(t) { const e = $('#call'); e.textContent = t; e.className = 'on'; clearTimeout(this.ct); this.ct = setTimeout(() => e.className = '', 1900 + t.length * 24); }
+  call(t) { const e = $('#call'); clearTimeout(this.ct); if (!t) { e.className = ''; return; } e.textContent = t; e.className = 'on'; this.ct = setTimeout(() => e.className = '', 1900 + t.length * 24); }
   banner(m, tone) { $('#live').hidden = true; $('#swingInfo').hidden = true; const e = $('#banner'); if (!m) return; e.innerHTML = `<b>${esc(m[0])}</b>${m[1] ? `<span>${esc(m[1])}</span>` : ''}`; e.className = 'show ' + (tone || ''); clearTimeout(this.bt); this.bt = setTimeout(() => e.className = '', 1500); }
   untoast(m) { const e = $('#toast'); if (e.textContent === m) e.className = ''; }
   toast(m) { const e = $('#toast'); e.textContent = m; e.className = 'show'; clearTimeout(this.tt); this.tt = setTimeout(() => e.className = '', 1900); }

@@ -2,6 +2,36 @@
 
 Each finished build that goes to the website and the shared Claude link gets an entry here.
 
+## v0.7 (23 December 2026)
+
+Christmas at the North Pole, contests, bets, replays to share, a haunted mini golf course and weather.
+
+### New
+- North Pole: an 18-hole course in the snow around Christmas Town, with Santa's workshop, a clock tower, a giant tree, a toy railway, ice skaters, reindeer, presents and lights on every hole. Santa flies over now and then.
+- Candy Cane Lane: a Christmas mini golf course with snowmen, a toy train, nutcracker gates, a gingerbread house and a reindeer carousel.
+- Eight holiday songs for the Christmas courses: Jingle Bells, Deck the Halls, We Wish You a Merry Christmas, Joy to the World and Silent Night, plus three dark ones: God Rest Ye, After Midnight; Shchedryk in Black; and Black Ice Christmas. The pause menu switches between all, carols, dark carols and the usual soundtrack.
+- Everybody wears a Santa hat on the Christmas courses, and the winner celebrates in front of Christmas Town.
+- Haunted Hollow: mini golf after midnight, with open graves, a swinging scythe, wandering ghosts and a mansion with a slamming door.
+- Closest to the pin and long drive: three balls each, alone, on one device or online.
+- Bets with friends: play money on every hole, and double or nothing on a putt.
+- Replays: watch your last shot again and save it as a video to share.
+- Outfits, clubs and putters to earn as you play.
+- Rain and fog. Rain slows the greens, and fog hides the flag.
+
+### Better
+- The crowd follows the ball, and groans when one gets away.
+- Captions after big shots, good and bad. Settings can turn them off.
+- Putts have more feel at the hole.
+- Suit jackets follow the legs.
+- Held sideways, a phone no longer hides the ball behind the club panel.
+- On phones, golfers are picked from one row you swipe, so the course and game choices are easier to reach.
+
+### Fixed
+- Some seaside tees were under water, and some tees had a bank right behind them.
+- "Lipped out" could show for a putt that then dropped.
+- Cup night showed first and second for players who were level.
+- A player whose game is out of date now gets told, instead of waiting for the host for ever.
+
 ## v0.6 (23 December 2026)
 
 Cup nights, three new songs, and better looking golfers.

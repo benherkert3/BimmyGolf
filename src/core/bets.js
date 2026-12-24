@@ -2,7 +2,7 @@
 // call double or nothing on a putt. Everything is worked out from the scorecards, so every phone in a game gets the same sums.
 import { MISS } from './contest.js';
 export const STAKES = [0, 5, 20, 100], cash = n => '$' + Math.abs(n), signed = n => n > 0 ? '+' + cash(n) : n < 0 ? '\u2212' + cash(n) : '$0';
-export const ROWS = [[0, 'Off'], [5, '$5 a hole'], [20, '$20 a hole'], [100, '$100 a hole']];
+export const ROWS = [[0, 'Off'], [5, '$5'], [20, '$20'], [100, '$100']];
 // cards[i][k]: scores, null for someone who has left. sides[i][k]: 1 a double or nothing holed, -1 missed. n: holes finished by everyone.
 // owe[i][j]: what j owes i, less what i owes j. log[k]: { win, each, carry } with win -1 for a tie.
 export function settle(cards, sides, stake, n) {

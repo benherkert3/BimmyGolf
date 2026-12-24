@@ -14,7 +14,7 @@ export const award = (cup, course, rows, holes) => ({ ...cup, rounds: [...cup.ro
 // The running table: points, then rounds won, then total score.
 export function standings(cup) {
   const m = new Map(); for (const g of cup.rounds) { const top = Math.max(...g.r.map(q => q[2])); for (const [id, name, pts, par] of g.r) { const t = m.get(id) || m.set(id, { id, name, pts: 0, wins: 0, par: 0, played: 0 }).get(id); t.name = name; t.pts += pts; t.par += par || 0; if (par !== null) t.played++; if (pts && pts === top) t.wins++; } }
-  const cmp = (a, b) => b.pts - a.pts || b.wins - a.wins || b.played - a.played || a.par - b.par, l = [...m.values()].sort(cmp); l.forEach((r, i) => r.pos = i && !cmp(l[i - 1], r) ? l[i - 1].pos : i + 1); return l;
+  const level = !over(cup), cmp = (a, b) => b.pts - a.pts || b.wins - a.wins || b.played - a.played || a.par - b.par, l = [...m.values()].sort(cmp); l.forEach((r, i) => r.pos = i && (level ? l[i - 1].pts === r.pts : !cmp(l[i - 1], r)) ? l[i - 1].pos : i + 1); return l;
 }
 const and = l => l.length > 2 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l.join(' and ');
 export function news(cup) { const t = standings(cup); if (!t.length) return 'Cup night'; const top = t.filter(r => r.pos === 1), who = and(top.map(r => r.name)); if (over(cup)) return top.length > 1 ? `${who} share the cup` : `${who} wins the cup`; const d = t[0].pts - (t[1]?.pts ?? 0); return t.length > 1 && !d ? `${and(t.filter(r => r.pts === t[0].pts).map(r => r.name))} are level at the top` : `${t[0].name} leads by ${d} point${d === 1 ? '' : 's'}`; }

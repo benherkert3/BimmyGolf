@@ -34,7 +34,7 @@ const wearKit = (kit, v) => { const [t, id] = v.split('.'), k = { ...kit }; if (
 const saveG = () => { store.set('kits', kits); store.set('golfers', golfers); store.set('worn', worn); };
 const MORE = ['unlocks', 'kits', 'cups', 'marks', 'rivals', 'duels', 'weekly', 'crew', 'rid', 'party'], save = () => store.set('career', career), money = C.money, ord = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 if (self.claude) document.documentElement.classList.add('framed'); // Claude puts its own button in the bottom right corner
-const show = h => { if (h) hud?.skip(null); ui.className = /class="(home|studio)/.test(h) ? 'open' : ''; ui.innerHTML = h; ui.scrollTop = 0; for (const t of ui.querySelectorAll('.tabs [aria-selected=true]')) { const p = t.parentElement; p.scrollLeft = t.offsetLeft - p.offsetLeft - (p.clientWidth - t.offsetWidth) / 2; } };
+const show = h => { if (h) hud?.skip(null); ui.className = /class="(home|studio)/.test(h) ? 'open' : ''; ui.innerHTML = h; ui.scrollTop = 0; for (const t of ui.querySelectorAll('.tabs [aria-selected=true], .who [aria-pressed=true]')) { const p = t.parentElement; p.scrollLeft = t.offsetLeft - p.offsetLeft - (p.clientWidth - t.offsetWidth) / 2; } };
 // The real routing of the course, drawn from its hole lines.
 function routing(id, lit = []) {
   if (idx[id].mini) { // nine little lanes

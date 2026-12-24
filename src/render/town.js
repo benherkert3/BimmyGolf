@@ -33,7 +33,8 @@ function town(quality) {
   g.add(K.mesh(solid, false), B.mesh(glow, false), W.mesh(warm, false), X.chimneys(smoke, 1.5)); keep(g); return made = { q: quality, g, moving };
 }
 // Decorations that belong to one hole: canes and lights at the tee, canes down the fairway, trees, gifts and friends round the green.
-export function buildNorthPole(f, quality) {
+export function buildNorthPole(f, quality) { Kit.lod = quality > 1 ? 1 : .58; try { return build(f, quality); } finally { Kit.lod = 1; } }
+function build(f, quality) {
   const g = new THREE.Group(), T = town(quality), K = new Kit(), B = new Kit(), r = rng(f.course.id + f.hole.n + 'fun'), [tx, tz] = f.toLocal(0, 0), solid = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), glow = X.twinkle(1.6), ticks = [...T.moving];
   T.g.position.set(tx, demAt(f.course, 0, 0) + .05, tz); T.g.rotation.y = f.heading; g.add(T.g);
   const H = (x, z) => f.inBounds(x, z) ? f.height(x, z) : demAt(f.course, ...f.toCourse(x, z)), put = (make, x, z, turn = 0, k = 1) => { const a = new Kit(), b = new Kit(); make(a, b); K.add(a, x, H(x, z) - .03, z, turn, k); B.add(b, x, H(x, z) - .03, z, turn, k); };
