@@ -16,7 +16,7 @@ export class Pipe {
     b = this.buf.length ? join(this.buf, b) : b; for (; ;) { let l = 0, m = 1, i = 1, d; do { if (i >= b.length) { this.buf = b; return; } d = b[i++]; l += (d & 127) * m; m *= 128; } while (d & 128 && i < 6); if (l > 65536) return this.ws.close(); if (b.length < i + l) { this.buf = b; return; } this.got(b[0] >> 4, b.subarray(i, i + l)); b = b.slice(i + l); if (!b.length) { this.buf = b; return; } }
   }
   got(kind, b) { if (kind === 2) { if (b[1]) return this.ws.close(); this.up = true; this.tries = 0; for (const t of this.hub.rooms.keys()) this.sub(t); this.hub.ready(); } else if (kind === 3) { const n = b[0] << 8 | b[1]; this.hub.rooms.get(dec.decode(b.subarray(2, 2 + n)))?.take(b.slice(2 + n)); } else if (kind === 9) for (const r of this.hub.rooms.values()) r.say(); }
-  raw(p) { if (this.up && this.ws?.readyState === 1) this.ws.send(p); }
+  raw(p) { if (!this.up || this.ws?.readyState !== 1) return false; this.ws.send(p); return true; }
   sub(t) { this.raw(packet(0x82, join([0, 1], text(t), [0]))); } unsub(t) { this.raw(packet(0xa2, join([0, 2], text(t)))); } pub(t, b) { this.raw(packet(0x30, join(text(t), b))); }
   // Ask for a sign of life. A socket can look open long after a phone slept or changed network, so after waking it gets only a moment to answer.
   check(woke) { const quiet = Date.now() - this.heard, s = this.ws?.readyState; if (s === undefined || s > 1 || quiet > QUIET) return this.again(); this.raw(new Uint8Array([0xc0, 0])); if (woke) { const w = this.ws, t = Date.now(); setTimeout(() => { if (this.ws === w && this.heard < t) this.again(); }, 2500); } }

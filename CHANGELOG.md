@@ -2,6 +2,14 @@
 
 Each finished build that goes to the website and the shared Claude link gets an entry here.
 
+## v0.9.1 (23 December 2026)
+
+A quick repair.
+
+### Fixed
+- The back button on the golfer and golfer editor screens could disappear on iPhones. It now sits outside the scrolling panel, where nothing can cut it off.
+- A weekly score posted just after opening the game could stay on your phone until your next visit. It now goes up as soon as there is a connection.
+
 ## v0.9 (23 December 2026)
 
 A special for every golfer, a cart ride between holes, and menus that fit a phone.
