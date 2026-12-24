@@ -1,5 +1,5 @@
 // The live scene behind the menus: Bimmy and Herk in front of a famous hole, or one golfer being dressed.
-import * as THREE from 'three';
+import { top } from './fullscreen.js'; import * as THREE from 'three';
 import { Field } from './core/field.js';
 import { loadCourse } from './courses.js';
 import { audio } from './audio.js';
@@ -63,7 +63,7 @@ export class Stage {
   poke(e) { if (!this.pair) return; let best = null; this.pair.forEach((g, i) => { const p = g.g.position, q = this.w.project({ x: p.x, y: p.y + 1.1, z: p.z }), d = Math.hypot(q.x - e.clientX, (q.y - e.clientY) * .5); if (q.ok && d < 110 && (!best || d < best.d)) best = { i, d }; }); if (best && !this.pair[best.i].act.busy) { this.pair[best.i].act.play(pick(['tongue', 'wink', 'flex', 'laugh', 'goofy', 'shrug'])); this.wait = 3; } }
   // Names float over their heads and glide after them.
   tags(dt) {
-    const home = this.mode === 'pair' && !!document.querySelector('.home'); this.names.forEach((n, i) => { const g = this.pair?.[i], show = home && !!g?.g.visible; n.b.classList.toggle('on', show); if (!g?.g.visible) { n.x = null; return; } const m = g.mouth(this.tv ??= V()), q = this.w.project({ x: m.x, y: m.y + .27, z: m.z }); if (!q.ok) return; if (n.x === null) { n.x = q.x; n.y = q.y; } const k = 1 - Math.exp(-dt * 9); n.x += (q.x - n.x) * k; n.y += (q.y - n.y) * k; n.b.style.transform = `translate(${n.x.toFixed(1)}px,${Math.max(46, n.y).toFixed(1)}px)`; });
+    if (!(this.ct > performance.now())) { this.ct = performance.now() + 1000; this.clock = top(); } const home = this.mode === 'pair' && !!document.querySelector('.home'); this.names.forEach((n, i) => { const g = this.pair?.[i], show = home && !!g?.g.visible; n.b.classList.toggle('on', show); if (!g?.g.visible) { n.x = null; return; } const m = g.mouth(this.tv ??= V()), q = this.w.project({ x: m.x, y: m.y + .27, z: m.z }); if (!q.ok) return; if (n.x === null) { n.x = q.x; n.y = q.y; } const k = 1 - Math.exp(-dt * 9); n.x += (q.x - n.x) * k; n.y += (q.y - n.y) * k; n.b.style.transform = `translate(${n.x.toFixed(1)}px,${Math.max(46 + this.clock, n.y).toFixed(1)}px)`; });
   }
   // Local frame of the pair: x points at the camera, z to their right.
   frame() { const [ux, uz] = this.u; return { fx: -ux, fz: -uz, sx: uz, sz: -ux, face: Math.atan2(uz, -ux) }; }
@@ -81,7 +81,7 @@ export class Stage {
     if (this.mode === 'group') { if (this.line) this.celebrate(dt); }
     else if (solo) { if (this.solo) { const g = this.solo; if (this.trick && g.g.userData.ready && g.built === g.look && g.look.id === this.trick.id) { const a = this.trick.act; this.trick = null; g.act.play(a); } w.put(this.solo, this.c.x, this.c.z, F.face + this.spin); this.solo.g.visible = !!this.solo.g.userData.ready; } }
     else if (this.pair) { this.direct(dt); this.pair.forEach((g, i) => { this.vel[i] += (-this.slide[i] * 9 - this.vel[i] * 5.2) * dt; this.slide[i] += this.vel[i] * dt; const z = (i ? .47 : -.47) + this.slide[i]; w.put(g, this.c.x + F.sx * -z, this.c.z + F.sz * -z, F.face + (i ? .16 : -.16)); g.g.visible = !!g.g.userData.ready; }); }
-    const grp = this.mode === 'group', face = solo && this.zoom === 'face', wide = Math.max(1, 1.62 / (innerWidth / innerHeight)), d = solo ? (face ? 1.55 : T ? 6.1 : 3.7) : T ? 4.1 : 3.75 * wide, sway = Math.sin(t * .13) * (solo ? .05 : .22), side = T ? 0 : solo ? (face ? .42 : 1.02) : 1.12, ly = face ? (T ? 1.36 : 1.60) : T ? (solo ? -.70 : .12) : 1.02, G = grp ? { d: T ? 5.9 : 5.2, side: T ? 0 : 1.35, ly: T ? -.75 : 1.0 } : null, h = face ? 1.66 : T ? 1.25 : 1.28;
+    const grp = this.mode === 'group', face = solo && this.zoom === 'face', wide = Math.max(1, 1.62 / (innerWidth / innerHeight)), d = solo ? (face ? 1.55 : T ? 6.1 : 3.7) : T ? 4.1 : 3.75 * wide, sway = Math.sin(t * .13) * (solo ? .05 : .22), side = T ? 0 : solo ? (face ? .42 : 1.02) : 1.12, ly = face ? (T ? 1.36 : 1.60) : T ? (solo ? -.70 : .12 + (this.clock || 0) / innerHeight * 3.4) : 1.02, G = grp ? { d: T ? 5.9 : 5.2, side: T ? 0 : 1.35, ly: T ? -.75 : 1.0 } : null, h = face ? 1.66 : T ? 1.25 : 1.28;
     // On wide screens the golfers stand to one side, leaving room for the menu.
     const s = grp ? -G.side : solo ? -side : side, D = grp ? G.d : d, X = this.c.x + F.fx * D + F.sx * sway, Z = this.c.z + F.fz * D + F.sz * sway, y = this.c.y; const rx = -F.sx, rz = -F.sz; const cx = X + rx * s * -.0, cz = Z + rz * s * -.0;
     w.want(V(cx, Math.max(y + h, f.height(cx, cz) + .7), cz), V(this.c.x + F.sx * s, y + (grp ? G.ly : ly), this.c.z + F.sz * s), 4); if (this.snap) { w.snap(); this.snap = false; }

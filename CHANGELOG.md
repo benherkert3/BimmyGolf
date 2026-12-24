@@ -2,6 +2,17 @@
 
 Each finished build that goes to the website and the shared Claude link gets an entry here.
 
+## v0.10.1 (24 December 2026)
+
+A quick repair.
+
+### Fixed
+- Opened from an iPhone's home screen, the empty strip along the bottom was still there in v0.10. The game now asks iOS for the whole screen in a way that iPhones follow.
+- On phones with a notch, the names on the main menu stay below the clock.
+
+### Better
+- Settings shows the size of the screen and of the game when you play from the home screen, to help if it ever looks wrong.
+
 ## v0.10 (24 December 2026)
 
 A desert course at midnight, a season for your crew, and a real edge for every golfer.
@@ -31,7 +42,6 @@ A desert course at midnight, a season for your crew, and a real edge for every g
 - Career rounds count towards your course records, from now on.
 
 ### Fixed
-- Opened from an iPhone's home screen, the game left an empty strip along the bottom. It now fills the whole screen.
 - A game could freeze while you watched somebody else tap in.
 - Herk's special, and vape breaks before a putt, could happen off screen.
 - The ball's trail did not show on phones and screens with a fast refresh rate.

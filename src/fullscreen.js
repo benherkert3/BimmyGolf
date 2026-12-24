@@ -1,11 +1,11 @@
-// Opened from an iPhone's home screen, the page fills the whole display, but Safari reports a height that is short by the clock bar at the top,
-// which left an empty strip along the bottom. When the numbers show exactly that, everything here goes by the real height instead.
-const root = document.documentElement, own = Object.getOwnPropertyDescriptor(window, 'innerHeight'), told = () => own?.get ? own.get.call(window) : own?.value; let extra = 0;
-const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
-if (apple && navigator.standalone === true && own?.configurable) {
-  const probe = document.createElement('div'); probe.style.cssText = 'position:absolute;top:0;left:0;width:0;height:100vh;box-sizing:border-box;visibility:hidden;pointer-events:none;border:0 solid;border-top-width:env(safe-area-inset-top,0px)'; root.append(probe);
-  Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => told() + extra });
-  const measure = () => { const h = told(), clock = probe.clientTop, upright = h > window.innerWidth, real = [probe.offsetHeight, upright ? Math.max(screen.width, screen.height) : 0].find(v => clock > 0 && Math.abs(v - h - clock) <= 2), was = extra; extra = real ? real - h : 0; root.classList.toggle('tall', extra > 0); root.style.setProperty('--full', h + extra + 'px'); return was !== extra; };
-  measure(); addEventListener('resize', measure); // before anybody else hears about it
-  const late = () => { for (const t of [60, 400, 1200]) setTimeout(() => measure() && dispatchEvent(new Event('resize')), t); }; late(); for (const e of ['orientationchange', 'pageshow']) addEventListener(e, late);
+// Opened from an iPhone's home screen, iOS starts the game one clock bar too short and draws nothing below that, which leaves an empty strip along the bottom.
+// Nothing placed inside the page can reach it. But when the page itself is 100vh tall, iOS enlarges the whole game within a second: see html.fromhome in style.css.
+const root = document.documentElement; export const home = navigator.standalone === true; let probe = null, size = '';
+export const top = () => probe?.offsetHeight || 0; // the clock bar
+export const report = () => home ? `Screen ${screen.width} × ${screen.height}, game ${innerWidth} × ${innerHeight}` : ''; // in Settings, for when it still looks wrong
+if (home) {
+  root.classList.add('fromhome'); probe = document.createElement('div'); probe.style.cssText = 'position:absolute;top:0;left:0;width:0;height:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none'; root.append(probe);
+  // Should iOS enlarge the game without saying so, everything that goes by the size of the screen still hears about it.
+  const now = () => `${innerWidth} ${innerHeight}`, look = () => { if (now() !== size) { size = now(); dispatchEvent(new Event('resize')); } }, late = () => { for (const t of [100, 400, 800, 1300, 2500]) setTimeout(look, t); };
+  size = now(); addEventListener('resize', () => size = now()); window.visualViewport?.addEventListener('resize', look); late(); for (const e of ['orientationchange', 'pageshow']) addEventListener(e, late);
 }
