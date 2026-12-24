@@ -2,6 +2,7 @@
 import { SURF, SPEC } from './field.js';
 import { clamp } from './rng.js';
 const G = 9.81, R = .02135, K = .0191; // K = air density * area / (2 * mass)
+const RUNS = new Set(['fairway', 'semi', 'fringe', 'tee', 'path']);
 export const CUP = .054, DT = 1 / 240;
 
 export function flightAccel(b, wind, y) {
@@ -32,6 +33,7 @@ export class Sim {
   constructor(field, { wind = null, stimp = 10, firm = 1, cupScale = 1, random = Math.random } = {}) {
     const wet = !!field?.wet; if (wet) { stimp *= .85; firm *= .78; } this.drag = wet ? 1.22 : 1; // rain: slower greens, softer bounces, less run
     Object.assign(this, { f: field, wind, firm, random }); this.cup = CUP * cupScale;
+    this.fx = null; // a special in the air: through (trees), skip (off water, so many times), run (hot bounces)
     this.greenMu = 1.83 ** 2 / (2 * stimp * .3048) / G;
   }
   mu(s) { return s === 'green' ? this.greenMu : s === 'fringe' ? this.greenMu * 1.9 : SURF[s].mu * this.drag; }
@@ -43,6 +45,7 @@ export class Sim {
       b.vx += a[0] * DT; b.vy += a[1] * DT; b.vz += a[2] * DT; b.x += b.vx * DT; b.y += b.vy * DT; b.z += b.vz * DT;
       const k = 1 - DT / 24; b.wx *= k; b.wy *= k; b.wz *= k;
       ev = this.hitTrees(b) || this.hitPin(b);
+      if (this.fx?.skip && b.vy < 0 && !ev) { const top = f.waterTop(b.x, b.z); if (top !== null && b.y <= top + R && this.skips(b, top)) return 'skip'; }
       const g = f.height(b.x, b.z) + R;
       if (b.y <= g) {
         const s = f.surface(b.x, b.z);
@@ -69,6 +72,8 @@ export class Sim {
     if (b.t > 90) { b.state = 'rest'; return 'rest'; }
     return this.hitTrees(b);
   }
+  // Flat and fast enough, the ball bounces off the water like a stone.
+  skips(b, y) { const v = Math.hypot(b.vx, b.vz); if (!((b.skip || 0) < (this.fx?.skip || 0)) || v < 6) return false; b.skip = (b.skip || 0) + 1; b.y = y + R; b.vy = clamp(Math.abs(b.vy) * .42, 3.4, 7); const k = Math.max(.86, Math.min(1.25, 15 / v)); b.vx *= k; b.vz *= k; b.wx = b.wy = b.wz = 0; return true; }
   cupCheck(b, px, pz) {
     const p = this.f.pin, dx = b.x - px, dz = b.z - pz, l2 = dx * dx + dz * dz; if (!l2) return null;
     const t = clamp(((p.x - px) * dx + (p.z - pz) * dz) / l2), d = Math.hypot(px + dx * t - p.x, pz + dz * t - p.z);
@@ -89,6 +94,7 @@ export class Sim {
   }
   hitTrees(b) {
     const l = this.f.treesNear(b.x, b.z); if (!l) return null;
+    if (this.fx?.through) { if (b.thru === undefined && l.some(t => Math.hypot(b.x - t.x, b.z - t.z) < t.r * .8 && b.y - t.y < t.h && b.y - t.y > t.h * SPEC[t.k].base * .5)) { b.thru = true; return 'through'; } return null; }
     for (const t of l) {
       const dx = b.x - t.x, dz = b.z - t.z, d = Math.hypot(dx, dz), h = b.y - t.y; if (h > t.h || d > t.r) continue;
       const s = SPEC[t.k], tr = .012 * t.h + .06;
@@ -116,7 +122,7 @@ export class Sim {
       b.wx -= q * (ny * dz - nz * dy); b.wy -= q * (nz * dx - nx * dz); b.wz -= q * (nx * dy - ny * dx);
     }
     // Turf gives way on steep, hard landings: soaks up forward pace too.
-    const soak = 1 - clamp(i / 30 + (i > .7 ? .13 : 0)) * (SURF[s].soak / this.firm); tx *= soak; ty *= soak; tz *= soak;
+    const soak = 1 - clamp(i / 30 + (i > .7 ? .13 : 0)) * (SURF[s].soak / this.firm) * (this.fx?.run && RUNS.has(s) ? 1 - this.fx.run : 1); tx *= soak; ty *= soak; tz *= soak;
     const out = i * e;
     b.vx = tx + nx * out; b.vy = ty + ny * out; b.vz = tz + nz * out;
     if (out < .35) { b.state = 'roll'; b.py = undefined; b.vy = 0; }

@@ -154,3 +154,7 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,t
 @media(max-aspect-ratio:1/1){.intro{justify-items:stretch;background:linear-gradient(#0b1a1300 30%,#0b1a13c7 52%,#0b1a13f2)}.intro .say{width:auto;padding:26vh 22px calc(26px + var(--sb))}.intro h2{font-size:clamp(28px,8.2vw,44px)}.intro .row .btn{flex:1}.intro p{font-size:16px}}
 @media(max-height:480px){.intro .say{padding-top:40px;gap:9px;padding-bottom:18px}.intro h2{font-size:26px}.intro p{font-size:15px}.ladder{grid-template-columns:1fr 1fr}.ladder li{padding:5px 11px}.ways li{padding:4px 0}.ways+p{display:none}}@media(max-aspect-ratio:1/1) and (max-height:720px){.intro .say{gap:10px;padding-bottom:18px}.ladder li{padding:6px 11px}.ways li{padding:6px 0}}
 @media(prefers-reduced-motion:reduce){.intro .say{animation:none}}
+/* a special in close-up: the message goes low, clear of the face */
+#hud.close~#toast{top:auto;bottom:calc(104px + var(--sb))}@media(max-aspect-ratio:3/4){#hud.close~#toast{bottom:calc(196px + var(--sb));white-space:nowrap}#hud.close #mini{opacity:0}}
+.tag.stop b{background:#0c6b5f;transform:translate(-50%,0) translateY(12px)}
+.tag.stop.no b{background:var(--flag)}

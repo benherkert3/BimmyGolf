@@ -159,6 +159,8 @@ export class Field {
   }
   slope(x, z, d = 1) { return [(this.height(x + d, z) - this.height(x - d, z)) / (2 * d), (this.height(x, z + d) - this.height(x, z - d)) / (2 * d)]; }
   inBounds(x, z) { return x > this.x0 + 3 && x < this.x1 - 3 && z > this.z0 + 3 && z < this.z1 - 3; }
+  // How high the water stands here, as drawn. Null on land.
+  waterTop(x, z) { if (!this.isWater(x, z)) return null; if (this.dist('water', x, z) > 0) for (const p of this.waters) if (x > p.b[0] && x < p.b[1] && z > p.b[2] && z < p.b[3]) return p.level - .12; return this.sea ?? null; }
   isWater(x, z) { return (this.dist('water', x, z) > .15 && this.dist('green', x, z) < 0) || (this.sea !== undefined && this.height(x, z) < this.sea); }
   surface(x, z) {
     if (!this.inBounds(x, z)) return 'ob';

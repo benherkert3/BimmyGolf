@@ -28,9 +28,9 @@ export const PUTTS = {
 export const KINDS = [['fit', FITS, 'outfit'], ['club', CLUBS, 'clubs'], ['putt', PUTTS, 'putter']];
 const sum = (l, f) => (Array.isArray(l) ? l : []).reduce((a, x) => a + (f(x) || 0), 0);
 export function facts(s, mini) { // s: rounds, career, cups, rivals, duels, marks as saved
-  const f = { rounds: 0, aces: 0, miniAces: 0, miniUnder: 0, birdies: 0, eagles: 0, drive: 0, wins: 0, majors: 0, cups: 0, cupWins: 0, beat: 0, close: 0, seasons: 0 }, c = s.career?.stats || {};
-  for (const r of Array.isArray(s.rounds) ? s.rounds : []) { if (!Array.isArray(r.card)) continue; const m = mini(r.c); f.rounds++; if (m && r.p < 0) f.miniUnder++; if (!m) f.drive = Math.max(f.drive, r.dr || 0); for (const [par, n] of r.card) { if (n === 1) f[m ? 'miniAces' : 'aces']++; if (!m) { if (n - par === -1) f.birdies++; if (n - par <= -2) f.eagles++; } } }
-  f.aces += c.aces || 0; f.birdies += c.birdies || 0; f.eagles += c.eagles || 0; f.drive = Math.max(f.drive, c.drive || 0); f.wins = c.wins || 0; f.majors = c.majors?.length || 0;
+  const f = { rounds: 0, aces: 0, miniAces: 0, miniUnder: 0, birdies: 0, eagles: 0, drive: 0, wins: 0, majors: 0, cups: 0, cupWins: 0, beat: 0, close: 0, seasons: 0 }, c = s.career?.stats || {}, cr = { aces: 0, birdies: 0, eagles: 0, miniAces: 0 };
+  for (const r of Array.isArray(s.rounds) ? s.rounds : []) { if (!Array.isArray(r.card)) continue; const m = mini(r.c); f.rounds++; const t = r.m ? cr : f; /* a career counts its own shots: whichever tally is ahead */ if (m && r.p < 0) f.miniUnder++; if (!m) f.drive = Math.max(f.drive, r.dr || 0); for (const [par, n] of r.card) { if (n === 1) t[m ? 'miniAces' : 'aces']++; if (!m) { if (n - par === -1) t.birdies++; if (n - par <= -2) t.eagles++; } } }
+  for (const k of ['aces', 'birdies', 'eagles']) f[k] += Math.max(c[k] || 0, cr[k]); f.drive = Math.max(f.drive, c.drive || 0); f.wins = c.wins || 0; f.majors = c.majors?.length || 0;
   const M = s.marks || {}; f.close = sum(M.pin, e => e.v <= 36); f.aces += sum(M.pin, e => e.v <= 0); f.drive = Math.floor(Math.max(f.drive, ...(M.drive || []).map(e => (9000 - e.v) / 10)));
   f.seasons = sum(s.seasons, q => q.me ? 1 : 0); f.cups = sum(s.cups, () => 1); f.cupWins = sum(s.cups, q => q.me !== false); f.beat = sum(Object.values(s.rivals || {}), r => r.w) + sum(s.duels, d => d.w); return f;
 }
