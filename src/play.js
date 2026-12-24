@@ -23,7 +23,7 @@ export const BOTS = { relaxed: { p: .07, d: .52, gaps: 3 }, standard: { p: .04, 
 export class Play {
   constructor(world, hud) { this.w = world; this.hud = hud; this.state = 'idle'; this.speed = 1; this.bind(); }
   // o: { course, holes: [index], attr, level, wind: {mph, angle}, tod, seed, stimp, practice, onHole(i, strokes, stats), onDone() }
-  start(o) { this.w.lens(true); this.o = o; this.viewing = null; this.run = (this.run || 0) + 1; this.since = undefined; this.sour = false; if (this.pal) { this.w.leave(this.pal); this.pal = null; } if (o.pal) { this.pal = this.w.join(o.pal, Math.random() < .5 ? 'cane' : 'pocket', { light: true }); this.pal.g.visible = false; } this.L = LEVELS[o.level]; this.k = o.from || 0; this.spent = (o.card0 || []).reduce((n, h) => n + spent(h.recs), 0); this.lit = false; this.w.golfer.linger = null; this.hole(); }
+  start(o) { this.clubKept = this.shotKept = null; this.w.lens(true); this.o = o; this.viewing = null; this.run = (this.run || 0) + 1; this.since = undefined; this.sour = false; if (this.pal) { this.w.leave(this.pal); this.pal = null; } if (o.pal) { this.pal = this.w.join(o.pal, Math.random() < .5 ? 'cane' : 'pocket', { light: true }); this.pal.g.visible = false; } this.L = LEVELS[o.level]; this.k = o.from || 0; this.spent = (o.card0 || []).reduce((n, h) => n + spent(h.recs), 0); this.lit = false; this.w.golfer.linger = null; this.hole(); }
   stop() { this.due = this.sink = this.tapped = null; this.hud.skip(null); this.high(false); this.state = 'idle'; this.viewing = null; this.run = (this.run || 0) + 1; this.o?.party?.end(); this.w.setAim(null); this.w.setLine(null); this.w.pre = null; if (this.pal) { this.w.leave(this.pal); this.pal = null; } this.hud.show(false); }
   hole() {
     this.due = this.sink = null; this.hud.skip(null);
@@ -31,7 +31,7 @@ export class Play {
     const a = o.wind.angle - f.heading, s = o.wind.mph * .447; this.wind = { x: Math.sin(a) * s, z: -Math.cos(a) * s, mph: o.wind.mph };
     this.w.nearHint = undefined; this.w.pre = null; if (!same) this.w.load(f, o.course.tod || o.tod, this.wind, o.fans || 0, o.holes[this.k] > 15 || h.par === 3 && (o.fans || 0) > .9); audio.wind(o.wind.mph); f.wet = !f.mini && (o.course.tod || o.tod) === 'rain'; this.sim = simFor(f, { wind: this.wind, stimp: o.course.green, cupScale: this.L.cup });
     this.strokes = 0; this.stats = { fw: null, gir: false, putts: 0, drive: 0 }; this.ball = { x: f.teePos.x, y: f.teePos.y, z: f.teePos.z }; this.lastLie = 'tee'; this.w.hidePin = false; this.recs = [];
-    this.hud.hole(this); this.o.party?.hole(this); same ? this.endIntro() : this.intro(); /* a contest stays on its hole for every ball */
+    this.hud.hole(this); this.o.party?.hole(this); o.range?.place(this); same ? this.endIntro() : this.intro(); /* a contest stays on its hole for every ball */
     const m = o.mid; if (m && !same) { o.mid = null; this.strokes = m.strokes; this.stats = { ...this.stats, ...m.stats }; this.recs = [...(m.recs || [])]; this.spent += spent(this.recs); this.ball = this.grid({ x: m.x, z: m.z }); this.endIntro(); } // picked up in the middle of a hole
   }
   intro() { // fly from the green back to the tee
@@ -75,7 +75,7 @@ export class Play {
   upNext() { this.o.party ? this.o.party.turn() : this.setup(); }
   // ---- special swings
   get attr() { const up = this.lit || this.w.golfer.linger; return up || this.stunk ? { ...this.o.attr, ...(up ? { boost: up } : {}), ...(this.stunk ? { stink: STINK } : {}) } : this.o.attr; }
-  get specials() { const o = this.o; return !o || o.contest || this.f?.mini ? 0 : Math.max(0, allowance(o.holes.length + (o.card0?.length || 0)) - (this.spent || 0) - (this.lit ? 1 : 0)); }
+  get specials() { const o = this.o; return !o || o.contest || this.f?.mini ? 0 : o.range ? this.lit ? 0 : 1 : Math.max(0, allowance(o.holes.length + (o.card0?.length || 0)) - (this.spent || 0) - (this.lit ? 1 : 0)); }
   // Their own ritual, and the next swing is the good one. It only counts as used once the ball is hit.
   special(bot) {
     if (this.lit || !this.specials || this.state !== 'aim' || this.viewing) return; const t = move(this.w.golfer.look); this.lit = { ...t, wait: !!t.dice }; if (t.cup) this.sim.cup = CUP * this.L.cup * t.cup; if (bot && this.quick) { this.throw(); this.high(true); } else { this.rip(t); } if (!bot && t.say) this.hud.toast(t.say); this.refresh(true); this.hud.shot(this);
@@ -94,15 +94,15 @@ export class Play {
   }
   // ---- preparing a shot
   setup() {
-    this.sink = this.tapped = null; this.closing = false; this.hud.skip(null); this.lit = false; this.high(false); this.w.trailTint(); const f = this.f, b = this.ball; this.state = 'aim'; this.sim.cup = CUP * this.L.cup; this.sim.fx = null; this.speed = 1; this.zoom = 0; this.ca = undefined; this.hud.zoomed(0); b.y = f.height(b.x, b.z); this.lie = f.mini ? 'green' : this.strokes === 0 ? 'tee' : f.surface(b.x, b.z); if (this.lie === 'ob' || this.lie === 'water') this.lie = 'rough'; this.dist = Math.hypot(f.pin.x - b.x, f.pin.z - b.z); this.yd = this.dist * YD; this.dh = f.pin.y - b.y;
-    this.club = suggestClub(this.yd + this.dh * 1.1, this.lie, this.attr, this.lie === 'green'); this.shot = 'full'; this.shape = 0; this.loft = 0; if (this.club.id !== 'P' && this.yd < 45 && (this.club = clubById(this.lie === 'bunker' ? 'SW' : 'LW'))) this.shot = this.yd < 26 && this.lie !== 'bunker' ? 'chip' : 'full';
+    this.sink = this.tapped = null; this.closing = false; this.hud.skip(null); this.lit = false; this.high(false); this.w.trailTint(); const f = this.f, b = this.ball; this.state = 'aim'; this.sim.cup = CUP * this.L.cup; this.sim.fx = null; this.speed = 1; this.zoom = 0; this.ca = undefined; this.hud.zoomed(0); b.y = f.height(b.x, b.z); this.lie = f.mini ? 'green' : this.strokes === 0 && !this.o.range ? 'tee' : f.surface(b.x, b.z); if (this.lie === 'ob' || this.lie === 'water') this.lie = 'rough'; this.dist = Math.hypot(f.pin.x - b.x, f.pin.z - b.z); this.yd = this.dist * YD; this.dh = f.pin.y - b.y;
+    this.club = suggestClub(this.yd + this.dh * 1.1, this.lie, this.attr, this.lie === 'green'); this.shot = 'full'; this.shape = 0; this.loft = 0; if (this.club.id !== 'P' && this.yd < 45 && (this.club = clubById(this.lie === 'bunker' ? 'SW' : 'LW'))) this.shot = this.yd < 26 && this.lie !== 'bunker' ? 'chip' : 'full'; if (this.clubKept && this.o.range && (this.clubKept.id === 'P') === (this.club.id === 'P')) { this.club = this.clubKept; this.shot = this.shotKept || 'full'; } /* the club you chose stays in your hands */
     this.autoAim(); this.w.trailClear(); this.w.placeBall({ ...b, y: b.y + .0213 }); this.w.plantGrass(b); this.w.grid(f.mini || this.lie === 'green' || (this.yd < 30 && this.club.id === 'P') ? 1 : this.yd < 60 ? .55 : 0); this.w.nearHint = undefined; this.w.focus = null; this.w.pre = null; this.prelude(); this.refresh(true); this.w.snap(); this.hud.show(true); this.hud.shot(this); if (this.w.golfer.linger && this.o.party?.up?.kind !== 'cpu') this.hud.toast('The smoke is still helping'); if (!this.o.party) this.o.saved?.(this.strokes ? { strokes: this.strokes, x: b.x, z: b.z, stats: { ...this.stats }, recs: [...this.recs] } : null);
   }
   // Bimmy, Herk, Jason and Necco sometimes take a vape break first: likelier after a gap or a bad shot, never twice in a row.
   prelude() {
-    if (this.quick) { if (this.pal) this.pal.g.visible = false; this.w.golfer.actor = null; return; }
+    if (this.quick && !this.o.range) { if (this.pal) this.pal.g.visible = false; this.w.golfer.actor = null; return; }
     const g = this.w.golfer, tap = this.dist < 2.2; if (this.pal) { const t = this.lie === 'tee'; this.pal.g.visible = t; if (t) { const a = this.aim, s = Math.sin(a), c = Math.cos(a), b = this.ball, x = b.x + c * 2.15 + s * .5, z = b.z + s * 2.15 - c * .5; this.w.put(this.pal, x, z, Math.PI - a - .35); } }
-    if (this.o.vape && !tap) { const n = this.since ?? 1; if (Math.random() < [.06, .38, .58, .85][Math.min(3, n)] + (this.sour ? .15 : 0)) { this.since = 0; this.w.before('vape', audio.vape, this.putting); return; } /* a putt looks down at the hole, past the golfer */ this.since = n + 1; } if (this.lie === 'tee') this.w.before(null); else g.actor = null;
+    if (this.o.range) { g.actor = null; return; } if (this.o.vape && !tap) { const n = this.since ?? 1; if (Math.random() < [.06, .38, .58, .85][Math.min(3, n)] + (this.sour ? .15 : 0)) { this.since = 0; this.w.before('vape', audio.vape, this.putting); return; } /* a putt looks down at the hole, past the golfer */ this.since = n + 1; } if (this.lie === 'tee') this.w.before(null); else g.actor = null;
   }
   get putting() { return this.club.id === 'P'; }
   autoAim() {
@@ -139,8 +139,8 @@ export class Play {
   // 0 = behind the ball, 1 = high above, seeing the whole shot
   setZoom(z) { if (this.state !== 'aim') return; if (this.w.pre) this.w.pre.close = false; this.zoom = clamp(z); this.camAddress(); this.hud.zoomed(this.zoom); }
   setClub(d) { if (this.f.mini) return; const ok = CLUBS.filter(c => !(c.id === 'D' && this.lie !== 'tee') && (c.id !== 'P' || ['green', 'fringe', 'fairway', 'semi'].includes(this.lie) && this.yd < 40)), i = ok.indexOf(this.club); this.pick(ok[clamp(i + d, 0, ok.length - 1)]); }
-  pick(c) { if (this.state !== 'aim' || c === this.club) return; const was = this.putting; this.club = c; if (!allowedShots(c, this.lie).includes(this.shot)) this.shot = 'full'; if (was || c.id === 'P') this.w.grid(c.id === 'P' ? 1 : 0); audio.click(); this.refresh(true); this.hud.shot(this); }
-  setShot(s) { this.shot = s; audio.click(); this.refresh(true); this.hud.shot(this); }
+  pick(c) { if (this.state !== 'aim' || c === this.club) return; const was = this.putting; this.club = this.clubKept = c; if (!allowedShots(c, this.lie).includes(this.shot)) this.shot = 'full'; if (was || c.id === 'P') this.w.grid(c.id === 'P' ? 1 : 0); audio.click(); this.refresh(true); this.hud.shot(this); }
+  setShot(s) { this.shot = this.shotKept = s; if (this.o.range) this.clubKept = this.club; audio.click(); this.refresh(true); this.hud.shot(this); }
   setShape(s) { this.shape = this.shape === s ? 0 : s; audio.click(); this.refresh(true); this.hud.shot(this); }
   setLoft(s) { this.loft = this.loft === s ? 0 : s; audio.click(); this.refresh(true); this.hud.shot(this); }
   turn(r) { if (this.state !== 'aim') return; this.aim += r; this.refreshSoon(); }
@@ -209,6 +209,7 @@ export class Play {
     if (this.state === 'think') { const t = this.t += dt, s = this.plan, G = this.w.golfer; if (t > .7 && this.w.pre) this.w.stepUp(.3); if (t < 1.15) return; const q = this.putting ? s.power : Math.pow(clamp(s.power), .8); if (t < 1.95) return G.swingTo(q * smooth(1.15, 1.9, t), 0); this.hit(s); return; }
     if (this.state !== 'fly') return; const b = this.b, W = this.w; if (this.contact) { if ((this.hold -= dt) > 0) return; this.contact(); this.contact = null; } this.t += dt; // the ball waits for the club
     this.acc += dt * this.speed * (this.putting ? 1 : b.state === 'fly' ? 1.3 : 1.15); let n = 0; const rate = 1 / 240;
+    if (this.o.range && this.w.fest.userData.clang(b)) { audio.pin(); audio.trunk(); this.hud.toast('You got the ball picker!'); this.o.range.picker?.(); }
     while (this.acc > rate && (b.state === 'fly' || b.state === 'roll') && n++ < 160) {
       this.acc -= rate; const vy = Math.hypot(b.vx, b.vy, b.vz), e = this.sim.step(b); this.apex = Math.max(this.apex, b.y - this.from.y); if (this.f.inBounds(b.x, b.z) && !this.f.isWater(b.x, b.z)) this.dry = { x: b.x, z: b.z };
       if (e && this.f.mini) this.clatter(e, vy, b); if (e) { if (e.startsWith('bounce')) { const s = e.slice(7); if (this.carry === null) { this.carry = Math.hypot(b.x - this.from.x, b.z - this.from.z) * YD; this.landed = s; } audio.bounce(s, vy); if (vy > (s === 'bunker' || s === 'sand' ? 4 : 7)) W.fx.land(b, s, vy, this.ca ?? this.aim); } else if (e === 'splash') { audio.splash(); W.fx.splash(b, vy); } else if (e === 'leaves') { audio.leaves(); W.fx.leaves(b); } else if (e === 'through') { audio.leaves(); W.fx.leaves(b); this.hud.toast('Straight through the tree'); } else if (e === 'skip') { audio.splash(); W.fx.splash(b, 12); if (b.skip === 1) this.hud.toast('It skips!'); } else if (e === 'trunk') audio.trunk(); else if (e === 'pin') audio.pin(); else if (e === 'lip') { audio.tone(700, .05, { g: .15 }); this.rim = b; } else if (e === 'holed') this.drop(b.into); }
@@ -234,13 +235,13 @@ export class Play {
   }
   // A caption for anything worth talking about, for the player and for anyone watching.
   comment() {
-    if (!this.calls || this.filming || this.o.contest && this.b.state !== 'holed') return; const b = this.b, f = this.f, p = f.pin, q = this.from, look = this.w.golfer.look?.name || '', left = Math.hypot(b.x - p.x, b.z - p.z), end = b.state === 'holed' ? 'hole' : b.state === 'water' ? 'water' : f.mini ? f.on(b.x, b.z) ? 'green' : 'ob' : f.surface(b.x, b.z);
+    if (!this.calls || this.filming || this.o.range || this.o.contest && this.b.state !== 'holed') return; const b = this.b, f = this.f, p = f.pin, q = this.from, look = this.w.golfer.look?.name || '', left = Math.hypot(b.x - p.x, b.z - p.z), end = b.state === 'holed' ? 'hole' : b.state === 'water' ? 'water' : f.mini ? f.on(b.x, b.z) ? 'green' : 'ob' : f.surface(b.x, b.z);
     const s = { mini: !!f.mini, strokes: this.viewing ? this.rec2.strokes : this.strokes, par: this.h.par, putt: this.putting, from: Math.hypot(q.x - p.x, q.z - p.z), lie: this.lie, left, yards: Math.hypot(b.x - q.x, b.z - q.z) * YD, end, lip: this.rimmed && end !== 'hole', name: look.length > 12 ? look.split(' ')[0] : look }, t = Calls.line(s, this.said ??= []); if (t) this.hud.call(t);
   }
   settle() {
     if (this.state !== 'settle') return; this.high(false); this.comment(); this.rimmed = false; if (this.viewing) { const v = this.viewing; this.viewing = null; this.state = 'wait'; return this.rec2.flags & Shot.TAPIN && this.b.state !== 'holed' ? this.tap(this.b, v) : v(); }
     const run = this.run, b = this.b, f = this.f, go = (msg, tone, flag = 0) => { this.hud.banner(msg, tone); this.state = 'wait'; this.log(flag); this.later(() => this.state === 'wait' && this.run === run && this.upNext(), msg ? 1300 : 350); };
-    if (this.o.contest) return this.measured(); if (b.state === 'holed') return this.holed(); const total = Math.hypot(b.x - this.from.x, b.z - this.from.z) * YD, s = f.surface(b.x, b.z);
+    if (this.o.range) return this.o.range.landed(this); if (this.o.contest) return this.measured(); if (b.state === 'holed') return this.holed(); const total = Math.hypot(b.x - this.from.x, b.z - this.from.z) * YD, s = f.surface(b.x, b.z);
     if (this.strokes === 1 && this.h.par > 3) { const ok = s === 'fairway' || s === 'green' || s === 'fringe'; this.stats.fw = ok; if (ok) this.stats.drive = Math.round(total); }
     if (f.mini && (b.state === 'water' || !f.on(b.x, b.z))) { const wet = b.state === 'water'; this.strokes++; this.ball = { ...this.from }; audio.groan(); if (this.limit()) return; return go([wet ? 'Splash' : 'Off the course', 'One-stroke penalty. Play it again from the same spot.'], 'bad', wet ? Shot.WET : Shot.OUT); }
     if (b.state === 'water') { this.strokes++; const d = this.dropSpot(); this.ball = this.grid({ ...d }); audio.groan(); this.w.groan(.8); if (this.limit()) return; return go(['In the water', 'One-stroke penalty. Dropping by the hazard.'], 'bad', Shot.WET); }

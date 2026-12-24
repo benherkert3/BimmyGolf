@@ -2,6 +2,10 @@
 
 Each finished build that goes to the website and the shared Claude link gets an entry here.
 
+## v0.11 (soon)
+
+Draft.
+
 ## v0.10.1 (24 December 2026, 12:40 am ET)
 
 A quick repair.
