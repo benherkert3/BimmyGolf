@@ -24,7 +24,7 @@ export class Party {
   money(n = this.k + (this.sheet && this.allIn ? 1 : 0)) { return Bets.settle(this.cards, this.players.map(p => p.side), this.bet || 0, n); }
   // Double or nothing: offered once a hole, on a putt of five feet or more.
   canCall() { const P = this.play, p = this.up || this.me[0]; return !!this.bet && !this.contest && !this.over && P.state === 'aim' && P.putting && p?.kind === 'me' && !p.side[this.k] && P.dist > 1.5 && this.players.some(q => q !== p && !q.gone); }
-  call() { const p = this.up || this.me[0]; if (!this.canCall()) return; p.call = !p.call; this.say(p.call ? `Hole it and everyone pays you ${Bets.cash(this.bet)}. Miss and you pay them.` : null, 4200); return p.call ? p : null; }
+  call() { const p = this.up || this.me[0]; if (!this.canCall()) return; p.call = !p.call; this.say(p.call ? `Hole it and each pays ${Bets.cash(this.bet)}. Miss and you do.` : null, 4200); return p.call ? p : null; }
   betBtn() { const e = $('#btnBet'), p = this.up || this.me[0], on = this.canCall(), k = `${on} ${!!p?.call}`; if (this.bk === k) return; this.bk = k; e.hidden = !on; e.textContent = p?.call ? `On for ${Bets.cash(this.bet)}` : 'Double or nothing'; e.setAttribute('aria-pressed', !!p?.call); }
   end() {
     if (this.ended) return; this.ended = true; clearTimeout(this.tm); clearInterval(this.poll); this.rivals.clear(); this.w.swap(this.own); this.own.g.visible = false; for (const p of this.players) if (p.g) { this.w.cast = this.w.cast.filter(q => q !== p.g); this.w.scene.remove(p.g.g); p.g.dispose(); } for (const p of this.players) { clearTimeout(p.sayT); if (p.guest) { this.w.leave(p.guest); p.guest = null; } } $('#party').hidden = $('#turn').hidden = $('#btnBet').hidden = true;
