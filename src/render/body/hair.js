@@ -1,9 +1,9 @@
 // Longer hair built the way film artists do it: a scalp, then many thin ribbons gathered into locks that lift off the
 // parting, fall round the head, wave together and flick out at the ends. Also short beards, grown as layers of fur.
-import { step, mix, cl, cap, ell, noise } from './sdf.js';
+import { step, mix, cl, cap, ell, noise, hy2, hy3 } from './sdf.js';
 import { rng } from '../../core/rng.js';
 const C = [-.010, .150], R = [.0995, .0895, .0815], EQ = .147, D = Math.PI / 180, abs = Math.abs;
-const nrm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], add = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+const nrm = v => { const l = hy3(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], add = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const table = (t, x) => { for (let i = 1; i < t.length; i++) if (x <= t[i][0]) { const q = cl((x - t[i - 1][0]) / (t[i][0] - t[i - 1][0])); return mix(t[i - 1][1], t[i][1], q * q * (3 - 2 * q)); } return t.at(-1)[1]; };
 // Where hair stops growing, as a distance from the top of the head for each compass angle from the face.
 const EDGE = [[0, .0850], [28, .0880], [44, .098], [58, .121], [70, .166], [80, .172], [88, .146], [102, .150], [116, .222], [150, .246], [180, .250]];

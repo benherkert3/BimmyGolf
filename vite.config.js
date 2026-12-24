@@ -3,7 +3,12 @@ import { defineConfig } from 'vite'; import fs from 'node:fs'; import path from 
 const near = { name: 'nearby', configureServer: s => { s.middlewares.use((q, r, n) => { if (!lan(q, r)) n(); }); } };
 // Tell the offline helper which files this build is made of.
 let out; const offline = { name: 'offline', apply: 'build', configResolved: c => { out = path.resolve(c.root, c.build.outDir); }, closeBundle() {
-  const f = path.join(out, 'sw.js'), files = ['./', './manifest.webmanifest', './icon-192.png', './courses/index.json', ...fs.readdirSync(path.join(out, 'assets')).map(n => './assets/' + n)], h = createHash('sha256'); for (const n of files) h.update(n).update(fs.readFileSync(path.join(out, n === './' ? 'index.html' : n)));
+  const f = path.join(out, 'sw.js'), files = ['./', './manifest.webmanifest', './icon-192.png', './courses/index.json', ...fs.readdirSync(path.join(out, 'assets')).filter(n => !/^golfer-/.test(n)).map(n => './assets/' + n)], h = createHash('sha256'); for (const n of files) h.update(n).update(fs.readFileSync(path.join(out, n === './' ? 'index.html' : n)));
   fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('__BUILD__', h.digest('hex').slice(0, 12)).replace("['__FILES__']", JSON.stringify(files)));
 } };
-export default defineConfig({ plugins: [near, offline], base: './', build: { assetsInlineLimit: f => /\.(woff2|svg)$/.test(f) ? true : undefined, chunkSizeWarningLimit: 1200 } });
+// Bimmy and Herk stand on the main menu, so they come ready-made: phones need several seconds to model them. Their file names follow from
+// their shape and from the modelling code itself, so they are never out of date.
+const BODY = 'src/render/body', stamp = createHash('sha256').update(fs.readdirSync(BODY).sort().map(n => fs.readFileSync(path.join(BODY, n), 'utf8').replace(/\r/g, '')).join('')).digest('hex').slice(0, 10), ready = {};
+const golfers = { name: 'golfers', async config(_, { command }) { if (command === 'build') { const { HOUSE, fix } = await import('./src/core/looks.js'), { geoKey, shapeId } = await import('./src/render/body/key.js'); for (const id of ['bimmy', 'herk']) { const look = fix(HOUSE.find(h => h.id === id)), k = shapeId(geoKey(look, false), stamp); ready[k] = { name: `golfer-${id}-${k}.bin`, look }; } } return { define: { __BODY__: JSON.stringify(stamp), __READY__: JSON.stringify(Object.fromEntries(Object.entries(ready).map(([k, v]) => [k, v.name]))) } }; },
+  async generateBundle() { const { assemble } = await import('./src/render/body/figure.js'), { pack, squeeze } = await import('./src/render/body/pack.js'); for (const q of Object.values(ready)) this.emitFile({ type: 'asset', fileName: 'assets/' + q.name, source: await squeeze(pack(assemble(q.look, false))) }); } };
+export default defineConfig({ plugins: [near, golfers, offline], base: './', build: { assetsInlineLimit: f => /\.(woff2|svg)$/.test(f) ? true : undefined, chunkSizeWarningLimit: 1200 } });

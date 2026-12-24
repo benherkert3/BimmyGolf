@@ -1,14 +1,16 @@
 // Turns distance functions into smooth meshes. Everything on the golfers is modelled this way: shapes blend into each other instead of being stuck together.
 import * as THREE from 'three';
+// Plain square roots: Math.hypot guards against numbers far bigger than any golfer, and is many times slower.
+export const hy2 = (a, b) => Math.sqrt(a * a + b * b), hy3 = (a, b, c) => Math.sqrt(a * a + b * b + c * c);
 export const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; };
 export const smax = (a, b, k) => -smin(-a, -b, k);
 export const cl = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
 export const step = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 export const mix = (a, b, t) => a + (b - a) * t;
-export const sph = (x, y, z, cx, cy, cz, r) => Math.hypot(x - cx, y - cy, z - cz) - r;
-export const ell = (x, y, z, cx, cy, cz, rx, ry, rz) => { x -= cx; y -= cy; z -= cz; const a = Math.hypot(x / rx, y / ry, z / rz), b = Math.hypot(x / rx / rx, y / ry / ry, z / rz / rz); return b < 1e-6 ? -Math.min(rx, ry, rz) : a * (a - 1) / b; };
-export const cap = (x, y, z, ax, ay, az, bx, by, bz, r1, r2 = r1) => { const dx = bx - ax, dy = by - ay, dz = bz - az, px = x - ax, py = y - ay, pz = z - az, t = cl((px * dx + py * dy + pz * dz) / (dx * dx + dy * dy + dz * dz)); return Math.hypot(px - dx * t, py - dy * t, pz - dz * t) - r1 - (r2 - r1) * t; };
-export const box = (x, y, z, cx, cy, cz, hx, hy, hz, r = 0) => { const a = Math.abs(x - cx) - hx + r, b = Math.abs(y - cy) - hy + r, c = Math.abs(z - cz) - hz + r; return Math.hypot(Math.max(a, 0), Math.max(b, 0), Math.max(c, 0)) + Math.min(Math.max(a, b, c), 0) - r; };
+export const sph = (x, y, z, cx, cy, cz, r) => hy3(x - cx, y - cy, z - cz) - r;
+export const ell = (x, y, z, cx, cy, cz, rx, ry, rz) => { x -= cx; y -= cy; z -= cz; const a = hy3(x / rx, y / ry, z / rz), b = hy3(x / rx / rx, y / ry / ry, z / rz / rz); return b < 1e-6 ? -Math.min(rx, ry, rz) : a * (a - 1) / b; };
+export const cap = (x, y, z, ax, ay, az, bx, by, bz, r1, r2 = r1) => { const dx = bx - ax, dy = by - ay, dz = bz - az, px = x - ax, py = y - ay, pz = z - az, t = cl((px * dx + py * dy + pz * dz) / (dx * dx + dy * dy + dz * dz)); return hy3(px - dx * t, py - dy * t, pz - dz * t) - r1 - (r2 - r1) * t; };
+export const box = (x, y, z, cx, cy, cz, hx, hy, hz, r = 0) => { const a = Math.abs(x - cx) - hx + r, b = Math.abs(y - cy) - hy + r, c = Math.abs(z - cz) - hz + r; return hy3(Math.max(a, 0), Math.max(b, 0), Math.max(c, 0)) + Math.min(Math.max(a, b, c), 0) - r; };
 // Cheap smooth 3D noise in -1..1.
 const hash = (i, j, k) => { let n = Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(k, 2147483647 - 1); n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 2147483648 - 1; };
 export const noise = (x, y, z) => { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), a = x - i, b = y - j, c = z - k, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b), w = c * c * (3 - 2 * c), L = (p, q, t) => p + (q - p) * t; return L(L(L(hash(i, j, k), hash(i + 1, j, k), u), L(hash(i, j + 1, k), hash(i + 1, j + 1, k), u), v), L(L(hash(i, j, k + 1), hash(i + 1, j, k + 1), u), L(hash(i, j + 1, k + 1), hash(i + 1, j + 1, k + 1), u), v), w); };
@@ -30,7 +32,7 @@ export function mesh(f, b, h, o = {}) {
   // Slide every point onto the exact surface; take the normal from the function itself, so shading is smooth at any size.
   const n = P.length / 3, N = new Float32Array(n * 3), A = new Float32Array(n), e = h * (o.soft ?? .6);
   for (let i = 0; i < n; i++) { let x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], a, c, d, l;
-    for (let it = 0; it < 2; it++) { const p = f(x + e, y - e, z - e), q = f(x - e, y - e, z + e), r = f(x - e, y + e, z - e), s = f(x + e, y + e, z + e); a = p - q - r + s; c = -p - q + r + s; d = -p + q - r + s; l = Math.hypot(a, c, d) || 1; a /= l; c /= l; d /= l; if (!it) { const v = cl(f(x, y, z), -h, h) * .9; x -= a * v; y -= c * v; z -= d * v; } }
+    for (let it = 0; it < 2; it++) { const p = f(x + e, y - e, z - e), q = f(x - e, y - e, z + e), r = f(x - e, y + e, z - e), s = f(x + e, y + e, z + e); a = p - q - r + s; c = -p - q + r + s; d = -p + q - r + s; l = hy3(a, c, d) || 1; a /= l; c /= l; d /= l; if (!it) { const v = cl(f(x, y, z), -h, h) * .9; x -= a * v; y -= c * v; z -= d * v; } }
     P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z; N[i * 3] = a; N[i * 3 + 1] = c; N[i * 3 + 2] = d; const w = o.ao ?? .03; A[i] = cl(.35 + .65 * f(x + a * w, y + c * w, z + d * w) / w, .25, 1); }
   face(P, N, I); return { P: Float32Array.from(P), N, A, I, n };
 }
@@ -39,7 +41,7 @@ export function face(P, N, I) { for (let t = 0; t < I.length; t += 3) { const a 
 // Swept, flattened tube along a path: hair locks, brims, cords.
 export function tube(path, rad, o = {}) {
   const { seg = 14, ring = 8, flat = 1, up = new THREE.Vector3(0, 1, 0), closed = false } = o, c = new THREE.CatmullRomCurve3(path.map(p => new THREE.Vector3(...p)), closed), P = [], N = [], I = [], U = [], t = new THREE.Vector3(), s = new THREE.Vector3(), n = new THREE.Vector3(), p = new THREE.Vector3();
-  for (let i = 0; i <= seg; i++) { const q = i / seg, r = typeof rad === 'function' ? rad(q) : rad; c.getPoint(q, p); c.getTangent(q, t); const u = typeof up === 'function' ? up(p, q) : up; s.crossVectors(t, u).normalize(); n.crossVectors(s, t).normalize(); for (let j = 0; j < ring; j++) { const a = j / ring * 6.28319, x = Math.cos(a), y = Math.sin(a); P.push(p.x + s.x * x * r + n.x * y * r * flat, p.y + s.y * x * r + n.y * y * r * flat, p.z + s.z * x * r + n.z * y * r * flat); const nx = s.x * x * flat + n.x * y, ny = s.y * x * flat + n.y * y, nz = s.z * x * flat + n.z * y, l = Math.hypot(nx, ny, nz) || 1; N.push(nx / l, ny / l, nz / l); U.push(j / ring, q); } }
+  for (let i = 0; i <= seg; i++) { const q = i / seg, r = typeof rad === 'function' ? rad(q) : rad; c.getPoint(q, p); c.getTangent(q, t); const u = typeof up === 'function' ? up(p, q) : up; s.crossVectors(t, u).normalize(); n.crossVectors(s, t).normalize(); for (let j = 0; j < ring; j++) { const a = j / ring * 6.28319, x = Math.cos(a), y = Math.sin(a); P.push(p.x + s.x * x * r + n.x * y * r * flat, p.y + s.y * x * r + n.y * y * r * flat, p.z + s.z * x * r + n.z * y * r * flat); const nx = s.x * x * flat + n.x * y, ny = s.y * x * flat + n.y * y, nz = s.z * x * flat + n.z * y, l = hy3(nx, ny, nz) || 1; N.push(nx / l, ny / l, nz / l); U.push(j / ring, q); } }
   for (let i = 0; i < seg; i++) for (let j = 0; j < ring; j++) { const a = i * ring + j, b = i * ring + (j + 1) % ring; I.push(a, b, a + ring, b, b + ring, a + ring); }
   face(P, N, I); return { P: Float32Array.from(P), N: Float32Array.from(N), A: new Float32Array(P.length / 3).fill(1), I, U, n: P.length / 3 };
 }
