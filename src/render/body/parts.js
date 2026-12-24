@@ -16,7 +16,7 @@ export function shape(look) {
   const leg = (x, y, z, r1, r2, r3) => { z = abs(z); return smin(cap(x, y, z, 0, .88, .088, ...J.kn, r1 * m, r2 * m), cap(x, y, z, ...J.kn, ...J.an, r2 * m, r3), .010); };
   const creases = (x, y, z, a) => { const e = Math.exp(-((Math.hypot(x - J.el[0], y - J.el[1], abs(z) - J.el[2]) / .075) ** 2)), k = Math.exp(-(((y - J.kn[1]) / .07) ** 2)) * (y < .75 ? 1 : 0); return a * (noise(x * 7 + 3, y * 5, z * 7) + noise(x * 17, y * 12 + 9, z * 17) * .22 + e * Math.sin((y * .85 - abs(z) * .5) * 110 + x * 22) * .42 + k * noise(x * 12, y * 26, z * 12) * .5); };
   // Longer folds: sleeves twist a little below the elbow, jackets pull toward the button.
-  const drape = (x, y, z, a) => { const s = step(.20, .26, abs(z)) * step(.02, -.05, y - J.el[1]), r = Math.hypot(y - 1.075, z), p = x > 0 ? Math.exp(-r / .085) * step(.012, .05, r) : 0; return a * (s * noise(x * 6, (y - abs(z) * .7) * 17, z * 5) * .9 + p * Math.sin(Math.atan2(y - 1.075, abs(z) + .001) * 9) * .55); };
+  const drape = (x, y, z, a, pull = 1) => /* pull: a buttoned jacket tugs at its button, a sweater does not */ { const s = step(.20, .26, abs(z)) * step(.02, -.05, y - J.el[1]), r = Math.hypot(y - 1.075, z), p = x > 0 ? Math.exp(-r / .085) * step(.012, .05, r) : 0; return a * (s * noise(x * 6, (y - abs(z) * .7) * 17, z * 5) * .9 + p * Math.sin(Math.atan2(y - 1.075, abs(z) + .001) * 9) * .55 * pull); };
   return { torso, arm, leg, creases, drape, m, b, mu };
 }
 // first surface met when looking straight at the chest from the front
@@ -24,7 +24,7 @@ const front = (f, y, z) => { let x = .32; for (let i = 0; i < 60; i++) { const d
 const lerpY = (t, y) => { for (let i = 1; i < t.length; i++) if (y <= t[i][0]) return mix(t[i - 1][1], t[i][1], cl((y - t[i - 1][0]) / (t[i][0] - t[i - 1][0]))); return t.at(-1)[1]; };
 const TOPB = [-.24, .74, -.56, .26, 1.56, .56];
 // ---- clothes. Each returns [{ m: mesh, mat, bones, col }]
-const ARMS = ['hip', 'spine', 'chest', 'neck', 'uaL', 'faL', 'uaR', 'faR'], COAT = [...ARMS, 'thL', 'thR'] /* long enough to ride on the thighs */, LEGSB = ['hip', 'spine', 'thL', 'thR', 'shL', 'shR'], CORE = ['hip', 'spine', 'chest', 'neck'];
+const ARMS = ['hip', 'spine', 'chest', 'neck', 'uaL', 'faL', 'uaR', 'faR'], COAT = [...ARMS, 'thL', 'thR'] /* long enough to ride on the thighs */, SHORT = [...ARMS.filter(b => !b.startsWith('fa'))], LEGSB = ['hip', 'spine', 'thL', 'thR', 'shL', 'shR'], CORE = ['hip', 'spine', 'chest', 'neck'];
 export function suit(S, o, h) {
   const out = [], open = [[.78, .055], [1.08, .004], [1.13, .010], [1.30, .044], [1.46, .066]], base = (x, y, z) => { const az = abs(z), flare = .022 + step(1.0, .78, y) * .016; let d = S.torso(x, y, z, flare); d = smin(d, cap(x, y, az, -.004, 1.425, .05, -.004, 1.402, .182, .034, .040), .035); d = smin(d, S.arm(x, y, z, .064, .054, .043), .042);
     d = smax(d, .785 - y - .02 * step(.02, .12, az), .012); d = smax(d, y - 1.474, .008); return smax(d, (J.wr[1] + .022 - y) * .86 + (az - J.wr[2] + .012) * .5, .006); }, f = (x, y, z) => { const az = abs(z); let d = base(x, y, z);
@@ -95,7 +95,7 @@ export function jacket(S, o, h) {
 }
 export function hoodie(S, o, h, sweater) {
   const out = [], k = sweater ? .62 : 1, f = (x, y, z) => { const az = abs(z), rib = step(.915, .895, y); let d = S.torso(x, y, z, (.040 + .012 * Math.exp(-(((y - .97) / .05) ** 2)) - .010 * rib) * (sweater ? .85 : 1)); d = smin(d, cap(x, y, az, -.004, 1.42, .05, 0, 1.395, .180, .040 * k + .01, .050 * k + .012), .04); d = smin(d, S.arm(x, y, z, .058 + .022 * k, .050 + .020 * k, .040 + .012 * k), .05); d = smax(d, .855 - y, .01); d = smax(d, (J.wr[1] + .034 - y) * .86 + (az - J.wr[2] + .02) * .5, .008); d = smax(d, y - 1.478, .010); d = smax(d, y > 1.44 ? -(Math.hypot(x + .012, z) - .066) : -1, .012);
-    if (!sweater && x > 0) d -= .006 * step(.004, -.002, Math.max(box(x, y, az, .1, 1.0, 0, .2, .078, .135, .012), (az - .085) * .8 + (y - 1.03) * .6)); return d + S.creases(x, y, z, sweater ? .003 : .0056) + S.drape(x, y, z, sweater ? .0025 : .006) * (y > .93 ? 1 : 0); };
+    if (!sweater && x > 0) d -= .006 * step(.004, -.002, Math.max(box(x, y, az, .1, 1.0, 0, .2, .078, .135, .012), (az - .085) * .8 + (y - 1.03) * .6)); return d + S.creases(x, y, z, sweater ? .003 : .0056) + S.drape(x, y, z, sweater ? .0025 : .006, 0) * (y > .93 ? 1 : 0); };
   out.push({ m: mesh(f, [-.24, .80, -.57, .28, 1.52, .57], h), mat: 'top', bones: ARMS }); out.push({ ...cuff('top', .041, .014) });
   if (sweater) { out.push({ m: tube([[.062, 1.455, 0], [.040, 1.468, .052], [-.012, 1.482, .070], [-.070, 1.488, 0], [-.012, 1.482, -.070], [.040, 1.468, -.052]], .0105, { seg: 40, closed: true }), mat: 'top', bones: ['chest', 'neck'] }); out.push(collar(S, 'shirt', .12)); }
   else if (o.hood) { // hood up: a thick shell with a face opening, easing down onto the shoulders
@@ -112,7 +112,7 @@ function collar(S, mat, gap, open = 0, over = 0) { // a stand around the neck wi
 }
 export function polo(S, o, h) {
   const e = J.el.map((v, i) => J.sh[i] + (v - J.sh[i]) * .66), n = [J.el[0] - J.sh[0], J.el[1] - J.sh[1], J.el[2] - J.sh[2]].map(v => v / .29), f = (x, y, z) => { const az = abs(z); let d = S.torso(x, y, z, .015 + .010 * Math.exp(-(((y - 1.02) / .04) ** 2))), a = cap(x, y, az, ...J.sh, ...J.el, .067 * S.m, .066 * S.m); a = smax(a, (x - e[0]) * n[0] + (y - e[1]) * n[1] + (az - e[2]) * n[2], .006); d = smin(d, a, .04); d = smax(d, .965 - y, .01); d = smax(d, y - 1.466, .008); d = smax(d, y > 1.43 ? -(Math.hypot(x + .012, z) - .062) : -1, .01); d = smax(d, -Math.max(abs(z) - Math.max(0, (y - 1.385) * .30), .03 - x), .003); if (x > 0 && y > 1.27 && abs(z) < .017) d -= .002; return d + S.creases(x, y, z, .0036); };
-  return [{ m: mesh(f, [-.22, .94, -.34, .24, 1.50, .34], h), mat: 'top', bones: ARMS }, collar(S, 'trim', .30, .7), bust(S), { m: join([1.375, 1.33, 1.285].map(y => dot(front(f, y, 0) + .001, y, 0, .005))), mat: 'button', bones: CORE }, { m: join([1, -1].map(s => { const u = new THREE.Vector3(1, 0, 0); return tube([e.map((v, i) => v - n[i] * .012), e.map((v, i) => v + n[i] * .001)].map(p => [p[0], p[1], p[2] * s]), 0.0712 * S.m, { seg: 2, ring: 24, up: u }); })), mat: 'trim', bones: ['uaL', 'uaR'] }];
+  return [{ m: mesh(f, [-.22, .94, -.40, .24, 1.50, .40], h), mat: 'top', bones: SHORT }, collar(S, 'trim', .30, .7), bust(S), { m: join([1.375, 1.33, 1.285].map(y => dot(front(f, y, 0) + .001, y, 0, .005))), mat: 'button', bones: CORE }, { m: join([1, -1].map(s => { const u = new THREE.Vector3(1, 0, 0); return tube([e.map((v, i) => v - n[i] * .013), e.map((v, i) => v - n[i] * .005), e.map((v, i) => v + n[i] * .002)].map(p => [p[0], p[1], p[2] * s]), 0.0712 * S.m, { seg: 3, ring: 24, up: u }); })), mat: 'trim', bones: SHORT }];
 }
 const LOOSE = /hoodie|sweater|quarter|tee|jacket/;
 export function legs(S, o, h) {

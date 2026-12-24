@@ -7,7 +7,7 @@ const m = v => [v[0], v[1], -v[2]], SEG = { hip: [[0, .86, 0], [0, .97, 0], .13]
 for (const k of ['ua', 'fa', 'th', 'sh']) SEG[k + 'L'] = [m(SEG[k + 'R'][0]), m(SEG[k + 'R'][1]), SEG[k + 'R'][2]];
 function weights(P, n, names) {
   const SI = new Uint8Array(n * 4), SW = new Float32Array(n * 4), S = names.map(k => [BONES.indexOf(k), ...SEG[k]]);
-  for (let i = 0; i < n; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], w = S.map(([b, a, c, r]) => [b, Math.pow(Math.max(0, cap(x, y, z, ...a, ...c, r)) + .016, -4)]).sort((a, b) => b[1] - a[1]).slice(0, 4), t = w.reduce((s, q) => s + q[1], 0); w.forEach(([b, v], k) => { SI[i * 4 + k] = b; SW[i * 4 + k] = v / t; }); }
+  for (let i = 0; i < n; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], pit = (1 - step(J.sh[1] - .10, J.sh[1] + .02, y)) * step(.07, .16, Math.abs(z)), /* below the shoulder, the side of the chest stays with the chest when an arm goes up */ out = y > 1.10 && names.includes('uaR') ? 1 - .985 * step(.188, .230, Math.abs(z)) : 1, /* a sleeve goes with the arm alone */ hem = names[0] === 'chest' && names.includes('faR') ? 1 - .985 * step(J.el[1] + .012, J.el[1] + .062, y) : 1, /* and bare skin under a short sleeve moves with the sleeve */ w = S.map(([b, a, c, r]) => [b, (b < 4 ? out : b === 6 || b === 8 ? hem : 1) * Math.pow(Math.max(0, cap(x, y, b === 1 || b === 2 ? z * (1 - .30 * pit) : z, ...a, ...c, r)) + .016, b < 9 && b !== 4 ? -4 - 2.5 * pit : -4)]).sort((a, b) => b[1] - a[1]).slice(0, 4), t = w.reduce((s, q) => s + q[1], 0); w.forEach(([b, v], k) => { SI[i * 4 + k] = b; SW[i * 4 + k] = v / t; }); }
   return { SI, SW };
 }
 const shift = (g, x, y) => { for (let i = 0; i < g.n; i++) { g.P[i * 3] += x; g.P[i * 3 + 1] += y; } return g; };
