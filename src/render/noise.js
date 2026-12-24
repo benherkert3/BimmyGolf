@@ -12,4 +12,4 @@ let tex; export function noiseTexture() {
   }
   tex = new THREE.DataTexture(d, N, N); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = 4; tex.needsUpdate = true; return tex;
 }
-export const shared = { uTime: { value: 0 }, uNoise: { value: null }, uWind: { value: new THREE.Vector2(1, 0) } };
+export const shared = { uTime: { value: 0 }, uNoise: { value: null }, uWind: { value: new THREE.Vector2(1, 0) }, uBall: { value: new THREE.Vector2() } };
