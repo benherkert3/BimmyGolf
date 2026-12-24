@@ -55,7 +55,7 @@ export class Stage {
   stand(b) { if (this.solo) { this.solo.act.set(b); } }
   hold(id) { const g = this.solo; if (!g) return; g.setClub({ id }); g.act.set('cane'); } // show off a club
   // Their special, as soon as the golfer who was picked is the one standing there.
-  flaunt() { this.trick = this.look.id; }
+  flaunt(act = move(this.look).act) { this.trick = { id: this.look.id, act }; }
   react(n) { this.trick = null; this.solo?.act.play(n); }
   bind() { const c = this.w.r.domElement; let x = null; c.addEventListener('pointerdown', e => { if (this.on) { x = e.clientX; audio.unlock(); if (this.mode === 'pair') this.poke(e); } }); addEventListener('pointermove', e => { if (x !== null && this.mode === 'solo') { this.spin += (e.clientX - x) * .011; x = e.clientX; } }); addEventListener('pointerup', () => x = null); }
   // Tap one of them and they react.
@@ -78,7 +78,7 @@ export class Stage {
   tick(dt, t) {
     if (!this.on || !this.f || !this.u || this.w.f !== this.f) return; this.tags(dt); const w = this.w, f = this.f, F = this.frame(), T = tall(), solo = this.mode === 'solo';
     if (this.mode === 'group') { if (this.line) this.celebrate(dt); }
-    else if (solo) { if (this.solo) { const g = this.solo; if (this.trick && g.g.userData.ready && g.built === g.look && g.look.id === this.trick) { this.trick = null; g.act.play(move(g.look).act); } w.put(this.solo, this.c.x, this.c.z, F.face + this.spin); this.solo.g.visible = !!this.solo.g.userData.ready; } }
+    else if (solo) { if (this.solo) { const g = this.solo; if (this.trick && g.g.userData.ready && g.built === g.look && g.look.id === this.trick.id) { const a = this.trick.act; this.trick = null; g.act.play(a); } w.put(this.solo, this.c.x, this.c.z, F.face + this.spin); this.solo.g.visible = !!this.solo.g.userData.ready; } }
     else if (this.pair) { this.direct(dt); this.pair.forEach((g, i) => { this.vel[i] += (-this.slide[i] * 9 - this.vel[i] * 5.2) * dt; this.slide[i] += this.vel[i] * dt; const z = (i ? .47 : -.47) + this.slide[i]; w.put(g, this.c.x + F.sx * -z, this.c.z + F.sz * -z, F.face + (i ? .16 : -.16)); g.g.visible = !!g.g.userData.ready; }); }
     const grp = this.mode === 'group', face = solo && this.zoom === 'face', wide = Math.max(1, 1.62 / (innerWidth / innerHeight)), d = solo ? (face ? 1.55 : T ? 6.1 : 3.7) : T ? 4.1 : 3.75 * wide, sway = Math.sin(t * .13) * (solo ? .05 : .22), side = T ? 0 : solo ? (face ? .42 : 1.02) : 1.12, ly = face ? (T ? 1.36 : 1.60) : T ? (solo ? -.70 : .12) : 1.02, G = grp ? { d: T ? 5.9 : 5.2, side: T ? 0 : 1.35, ly: T ? -.75 : 1.0 } : null, h = face ? 1.66 : T ? 1.25 : 1.28;
     // On wide screens the golfers stand to one side, leaving room for the menu.
