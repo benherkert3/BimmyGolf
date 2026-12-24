@@ -5,7 +5,7 @@ import { toPar } from './core/career.js';
 import { CONTESTS } from './core/contest.js';
 import { GROUND } from './render/palette.js';
 import { paint } from './render/mini.js';
-import { words } from './core/special.js';
+import { move } from './core/special.js';
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const speedOf = p => { const v = p.o.course.green * (p.f.wet ? .85 : 1); return v >= 12 ? 'Fast green' : v < 9.7 ? 'Slow green' : 'Green'; };
 export class Hud {
@@ -26,7 +26,7 @@ export class Hud {
     this.root.classList.remove('quiet', 'watching'); $('#live').hidden = $('#swingInfo').hidden = true;
     const al = allowedShots(p.club, p.lie); const seg = (k, l) => l.map(([v, n, on, dis]) => `<button data-v="${k}:${v}" aria-pressed="${on}" ${dis ? 'disabled' : ''}>${n}</button>`).join('');
     $('#shotPanel').innerHTML = p.putting ? '<p>Pull back for pace, flick through the ball.</p>' : `<div class="seg">${seg('shot', al.map(s => [s, SHOTS[s].name, p.shot === s]))}</div><div class="seg">${seg('shape', [[-1, 'Draw', p.shape === -1], [1, 'Fade', p.shape === 1]])}</div><div class="seg">${seg('loft', [[-1, 'Low', p.loft === -1], [1, 'High', p.loft === 1]])}</div>`;
-    { const e = $('#btnSpecial'), n = p.specials, t = words(p.w.golfer.look); e.hidden = !n && !p.lit; e.setAttribute('aria-pressed', !!p.lit); e.disabled = !!p.lit; e.firstChild.textContent = p.lit ? t.on : t.ask; e.lastChild.textContent = p.lit ? 'Next swing' : `${n} left`; }
+    { const e = $('#btnSpecial'), n = p.specials, t = p.lit || move(p.w.golfer.look); e.hidden = !n && !p.lit; e.setAttribute('aria-pressed', !!p.lit); e.disabled = !!p.lit; e.title = move(p.w.golfer.look).about; e.firstChild.textContent = p.lit ? t.on : t.ask; e.lastChild.textContent = p.lit ? 'Next swing' : `${n} left`; }
     $('#btnShot').hidden = p.putting; $('#lie').textContent = p.f.mini ? 'Par ' + p.h.par : p.lie === 'green' ? speedOf(p) : SURF[p.lie].label; $('#stroke').textContent = p.o.contest ? `Ball ${p.k + 1} of ${p.o.holes.length}` : `Shot ${p.strokes + 1}`; const m = p.o.contest ? undefined : p.o.score?.(); $('#total').textContent = m === undefined ? '' : toPar(m);
   }
   update(p) {

@@ -9,21 +9,22 @@ import * as Shot from './core/shots.js';
 import { rng } from './core/rng.js';
 import * as Con from './core/contest.js';
 import * as Calls from './core/calls.js';
-import { SPECIAL, allowance, spent, words, drinks } from './core/special.js';
+import { SPECIAL, STINK, allowance, spent, move, roll, rolled } from './core/special.js'; import { lasts } from './render/actor.js';
 import { Actor, DANCES } from './render/actor.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), HALF = () => .5;
 export const LEVELS = {
-  relaxed:  { assist: .75, wind: true,  tick: true,  read: 1,   cup: 1.45, tap: .75 },
-  standard: { assist: .3,  wind: false, tick: true,  read: .5,  cup: 1.08, tap: .42 },
-  tour:     { assist: 0,   wind: false, tick: false, read: .18, cup: 1, tap: .3 },
+  relaxed:  { assist: .75, wind: true,  tick: true,  read: 1,   cup: 1.45, tap: .34 },
+  standard: { assist: .3,  wind: false, tick: true,  read: .5,  cup: 1.08, tap: .22 },
+  tour:     { assist: 0,   wind: false, tick: false, read: .18, cup: 1, tap: .15 },
 };
 // How straight and how well judged a computer golfer's swing is.
+const LIT = new Set(['cloud', 'burp', 'gust', 'bowl', 'roar', 'roll', 'smooth']); // the moment in each ritual when it takes hold
 export const BOTS = { relaxed: { p: .07, d: .52, gaps: 3 }, standard: { p: .04, d: .32, gaps: 7 }, tour: { p: .018, d: .14, gaps: 14 } };
 export class Play {
   constructor(world, hud) { this.w = world; this.hud = hud; this.state = 'idle'; this.speed = 1; this.bind(); }
   // o: { course, holes: [index], attr, level, wind: {mph, angle}, tod, seed, stimp, practice, onHole(i, strokes, stats), onDone() }
   start(o) { this.w.lens(true); this.o = o; this.viewing = null; this.run = (this.run || 0) + 1; this.since = undefined; this.sour = false; if (this.pal) { this.w.leave(this.pal); this.pal = null; } if (o.pal) { this.pal = this.w.join(o.pal, Math.random() < .5 ? 'cane' : 'pocket', { light: true }); this.pal.g.visible = false; } this.L = LEVELS[o.level]; this.k = o.from || 0; this.spent = (o.card0 || []).reduce((n, h) => n + spent(h.recs), 0); this.lit = false; this.hole(); }
-  stop() { this.due = this.sink = null; this.hud.skip(null); this.high(false); this.state = 'idle'; this.viewing = null; this.run = (this.run || 0) + 1; this.o?.party?.end(); this.w.setAim(null); this.w.setLine(null); this.w.pre = null; if (this.pal) { this.w.leave(this.pal); this.pal = null; } this.hud.show(false); }
+  stop() { this.due = this.sink = this.tapped = null; this.hud.skip(null); this.high(false); this.state = 'idle'; this.viewing = null; this.run = (this.run || 0) + 1; this.o?.party?.end(); this.w.setAim(null); this.w.setLine(null); this.w.pre = null; if (this.pal) { this.w.leave(this.pal); this.pal = null; } this.hud.show(false); }
   hole() {
     this.due = this.sink = null; this.hud.skip(null);
     const o = this.o, same = o.contest && this.f && this.h === o.course.holes[o.holes[this.k]] && this.k > (o.from || 0), h = this.h = o.course.holes[o.holes[this.k]], f = this.f = same ? this.f : fieldFor(o.course, h, o.seed || 'x'); this.pred = null;
@@ -44,18 +45,26 @@ export class Play {
   later(fn, ms) { this.due = { fn, t: ms / 1000 * (this.quick ? .55 : 1) }; }
   skip() {
     if (this.filming) return false; const s = this.state; if (s === 'intro') { this.endIntro(); return true; } if (s === 'think') { this.t = Math.max(this.t, 1.15); return true; } if (s === 'watch') { this.speed = 5; this.t = Math.max(this.t, .7); return true; } if (s === 'fly') { this.speed = this.speed < 5 ? 5 : 60; return true; }
-    if (this.due && s !== 'paused') { const d = this.due; this.due = null; if (this.sink) this.sunk(); d.fn(); return true; } if (s === 'aim' && this.w.pre) { this.w.stepUp(.3); return false; } return false;
+    if (this.due && s !== 'paused') { const d = this.due; this.due = null; if (this.sink || this.tapped) this.sunk(); d.fn(); return true; } if (s === 'aim' && this.w.pre) { this.w.stepUp(.3); return false; } return false;
   }
   // The ball falling into the cup: over the edge, off the far wall, and a rattle at the bottom.
   drop(into, roll) { this.hud.untoast('Lipped out'); /* it can roll back in */ this.sink = { ...into, roll, t: 0, hits: 0 }; this.w.grid(0); if (this.putting || roll) this.cupCam(Math.atan2(into.vx, -into.vz) || this.aim, 6); }
   // Looking down into the hole as the ball arrives.
   cupCam(a, k) { const p = this.f.pin, x = p.x - Math.sin(a - .55) * .82, z = p.z + Math.cos(a - .55) * .82; this.w.want(V(x, Math.max(p.y, this.f.height(x, z)) + 1.12, z), V(p.x, p.y - .02, p.z), k); }
-  sunk() { const p = this.f.pin; this.sink = null; this.w.placeBall({ x: p.x + .012, y: p.y - .103, z: p.z - .008 }); }
+  // A tap-in: the ball stopped close enough that nobody would miss, so the golfer steps up and knocks it in.
+  tap(b, done) { const p = this.f.pin, left = Math.hypot(p.x - b.x, p.z - b.z), a = Math.atan2(p.x - b.x, -(p.z - b.z)), y = this.f.height(b.x, b.z), W = this.w; this.tapped = { t: 0, a, left, b: { x: b.x, y, z: b.z } }; if (!this.filming) this.hud.toast('Tap-in'); W.trailClear(); W.placeBall({ x: b.x, y: y + .0213, z: b.z }); W.address(this.tapped.b, a, clubById('P')); W.stepUp?.(.01); this.cupCam(a, 3); this.later(done, 1950 + left * 550); }
+  tapTick(dt) {
+    const q = this.tapped, G = this.w.golfer, p = this.f.pin, was = q.t; q.t += dt; if (q.t < .55) return G.swingTo(.16 * smooth(.15, .5, q.t), 0); if (was < .55) { q.hold = q.t + G.strike(.16, true); return; } if (q.t < q.hold) return;
+    this.tapped = null; audio.hit('P', .4, 'green'); this.drop({ x: 0, y: 0, z: 0, vx: (p.x - q.b.x) / (q.left || 1) * .5, vy: 0, vz: (p.z - q.b.z) / (q.left || 1) * .5 }, { x: q.b.x, z: q.b.z, d: .3 + q.left * .55 });
+  }
+  sunk() { const p = this.f.pin; this.sink = this.tapped = null; this.w.placeBall({ x: p.x + .012, y: p.y - .103, z: p.z - .008 }); }
   sinkTick(dt) {
-    const s = this.sink, p = this.f.pin, R = .0213, W = .054 - R; s.t += dt; if (s.t > 1.5) return this.sunk();
+    const s = this.sink, p = this.f.pin, R = .0213, C = this.sim.cup, W = C - R; s.t += dt; if (s.t > 1.5) return this.sunk();
     if (s.roll) { const q = Math.min(1, s.t / s.roll.d), e = q * (1.6 - .6 * q); this.w.placeBall({ x: lerp(s.roll.x, p.x, e), y: this.f.height(lerp(s.roll.x, p.x, e), lerp(s.roll.z, p.z, e)) + R, z: lerp(s.roll.z, p.z, e) }); if (q < .97) return; s.x = (s.roll.x - p.x) * .02; s.z = (s.roll.z - p.z) * .02; s.roll = null; s.t = 0; }
     for (let i = 0, h = dt * .5 / 4; i < 4; i++) {
-      s.vy -= 9.8 * h; s.x += s.vx * h; s.z += s.vz * h; s.y += s.vy * h; const d = Math.hypot(s.x, s.z);
+      s.vy -= 9.8 * h; s.x += s.vx * h; s.z += s.vz * h; s.y += s.vy * h; let d = Math.hypot(s.x, s.z);
+      if (d > W && s.y > -R) { // still on the edge: it tips over the lip instead of sinking through the grass
+        const nx = s.x / d, nz = s.z / d, lip = Math.sqrt(Math.max(0, R * R - Math.max(0, C - d) ** 2)) - R; if (s.y < lip) { s.y = lip; s.vy = Math.max(s.vy, -.05); const v = s.vx * nx + s.vz * nz, a = 14 * h * (.35 + Math.max(0, C - d) / R); s.vx -= nx * (a + Math.max(0, v) * .06); s.vz -= nz * (a + Math.max(0, v) * .06); } if (d > C) { s.x = nx * C; s.z = nz * C; d = C; } }
       if (d > W) { const nx = s.x / d, nz = s.z / d, v = s.vx * nx + s.vz * nz; if (s.y < -.004 || v > 0) { if (v > 0) { s.vx -= 1.5 * v * nx; s.vz -= 1.5 * v * nz; if (v > .12 && !s.hits++) audio.cup(); } const k = Math.min(d, Math.max(W, d - h * 1.2)); s.x = nx * k; s.z = nz * k; } }
       if (s.y < R - .125) { s.y = R - .125; if (s.vy < -.25) { if (!s.hits++) audio.cup(); s.vy *= -.34; } else s.vy = 0; s.vx *= .8; s.vz *= .8; }
     }
@@ -64,18 +73,20 @@ export class Play {
   endIntro() { this.hud.intro(null); this.upNext(); }
   upNext() { this.o.party ? this.o.party.turn() : this.setup(); }
   // ---- special swings
-  get attr() { return this.lit ? { ...this.o.attr, boost: true } : this.o.attr; }
+  get attr() { return this.lit || this.stunk ? { ...this.o.attr, ...(this.lit ? { boost: this.lit } : {}), ...(this.stunk ? { stink: STINK } : {}) } : this.o.attr; }
   get specials() { const o = this.o; return !o || o.contest || this.f?.mini ? 0 : Math.max(0, allowance(o.holes.length + (o.card0?.length || 0)) - (this.spent || 0) - (this.lit ? 1 : 0)); }
-  // A big rip (or a beer), and the next swing is the good one. It only counts as used once the ball is hit.
+  // Their own ritual, and the next swing is the good one. It only counts as used once the ball is hit.
   special(bot) {
-    if (this.lit || !this.specials || this.state !== 'aim' || this.viewing) return; this.lit = true; const t = words(this.w.golfer.look); if (bot && this.quick) this.high(true); else this.rip(t); if (!bot) this.hud.toast(`${t.on}: more power, straighter swing`); this.refresh(true); this.hud.shot(this);
+    if (this.lit || !this.specials || this.state !== 'aim' || this.viewing) return; const t = move(this.w.golfer.look); this.lit = { ...t, wait: !!t.dice }; if (t.cup) this.sim.cup = CUP * this.L.cup * t.cup; if (bot && this.quick) { this.throw(); this.high(true); } else this.rip(t); if (!bot && t.say) this.hud.toast(t.say); this.refresh(true); this.hud.shot(this);
   }
-  rip(t) { this.w.golfer.actor?.stopAct?.(); this.w.golfer.fade(.35); this.w.before(t.act, ev => { audio.vape(ev); if (ev === 'cloud' || ev === 'burp') this.high(true); }); }
+  // Bill's dice: what comes up decides the swing.
+  throw(tell) { if (!this.lit?.wait) return; const r = rolled(roll()); this.lit = { ...this.lit, ...r, wait: false, on: r.say.split(/[.!]/)[0] + ' rolled' }; if (tell) this.hud.toast(r.say); this.refresh(true); this.hud.shot(this); }
+  rip(t) { this.w.golfer.actor?.stopAct?.(); this.w.golfer.fade(.35); this.w.before(t.act, ev => { audio.vape(ev); if (ev === 'roll') this.throw(this.o.party?.up?.kind !== 'cpu'); if (LIT.has(ev)) this.high(true); }); }
   // The haze on screen and in their eyes, until the ball stops.
-  high(on) { const g = this.w.golfer; if (this.hazy && this.hazy !== g) this.hazy.high = 0; this.hazy = on ? g : null; g.high = on ? drinks(g.look) ? .5 : 1 : 0; this.w.haze(on ? 1 : 0, drinks(g.look)); }
+  high(on) { const g = this.w.golfer; if (this.hazy && this.hazy !== g) this.hazy.high = 0; this.hazy = on ? g : null; const m = move(g.look); g.high = on ? m.eyes : 0; this.w.haze(on ? 1 : 0, m.tint); }
   // ---- preparing a shot
   setup() {
-    this.sink = null; this.closing = false; this.hud.skip(null); this.lit = false; this.high(false); const f = this.f, b = this.ball; this.state = 'aim'; this.sim.cup = CUP * this.L.cup; this.speed = 1; this.zoom = 0; this.ca = undefined; this.hud.zoomed(0); b.y = f.height(b.x, b.z); this.lie = f.mini ? 'green' : this.strokes === 0 ? 'tee' : f.surface(b.x, b.z); if (this.lie === 'ob' || this.lie === 'water') this.lie = 'rough'; this.dist = Math.hypot(f.pin.x - b.x, f.pin.z - b.z); this.yd = this.dist * YD; this.dh = f.pin.y - b.y;
+    this.sink = this.tapped = null; this.closing = false; this.hud.skip(null); this.lit = false; this.high(false); const f = this.f, b = this.ball; this.state = 'aim'; this.sim.cup = CUP * this.L.cup; this.speed = 1; this.zoom = 0; this.ca = undefined; this.hud.zoomed(0); b.y = f.height(b.x, b.z); this.lie = f.mini ? 'green' : this.strokes === 0 ? 'tee' : f.surface(b.x, b.z); if (this.lie === 'ob' || this.lie === 'water') this.lie = 'rough'; this.dist = Math.hypot(f.pin.x - b.x, f.pin.z - b.z); this.yd = this.dist * YD; this.dh = f.pin.y - b.y;
     this.club = suggestClub(this.yd + this.dh * 1.1, this.lie, this.attr, this.lie === 'green'); this.shot = 'full'; this.shape = 0; this.loft = 0; if (this.club.id !== 'P' && this.yd < 45 && (this.club = clubById(this.lie === 'bunker' ? 'SW' : 'LW'))) this.shot = this.yd < 26 && this.lie !== 'bunker' ? 'chip' : 'full';
     this.autoAim(); this.w.trailClear(); this.w.placeBall({ ...b, y: b.y + .0213 }); this.w.plantGrass(b); this.w.grid(f.mini || this.lie === 'green' || (this.yd < 30 && this.club.id === 'P') ? 1 : this.yd < 60 ? .55 : 0); this.w.nearHint = undefined; this.w.focus = null; this.w.pre = null; this.prelude(); this.refresh(true); this.w.snap(); this.hud.show(true); this.hud.shot(this);
   }
@@ -93,7 +104,7 @@ export class Play {
   }
   opts() { const [sx, sz] = this.lie === 'tee' ? [0, 0] : this.f.slope(this.ball.x, this.ball.z, 1), s = Math.sin(this.aim), c = Math.cos(this.aim); return { club: this.club, shot: this.shot, aim: this.aim, shape: this.shape, loft: this.loft, surf: this.lie, slope: [sx * c + sz * s, sx * s - sz * c], attr: this.attr, assist: this.L.assist, puttMax: this.puttMax, puttDecel: this.sim.greenMu * 9.81 * (this.lie === 'green' ? 1 : this.lie === 'fringe' ? 1.5 : 3) }; }
   predict(power, roll) { // where a perfect swing goes
-    const s = this.pred ??= simFor(this.f, { wind: this.L.wind ? this.wind : null, stimp: this.o.course.green, random: () => 1 }); s.f = this.f; s.wind = this.L.wind ? this.wind : null; const b = makeShot({ ...this.ball }, { power, dev: 0, tempo: 0 }, this.opts(), HALF), pts = []; b.pinned = true; let land = null, n = 0; s.cup = roll === 'line' ? CUP * this.L.cup : 0;
+    const s = this.pred ??= simFor(this.f, { wind: this.L.wind ? this.wind : null, stimp: this.o.course.green, random: () => 1 }); s.f = this.f; s.wind = this.L.wind || this.lit?.read ? this.wind : null; const b = makeShot({ ...this.ball }, { power, dev: 0, tempo: 0 }, this.opts(), HALF), pts = []; b.pinned = true; let land = null, n = 0; s.cup = roll === 'line' ? this.sim.cup : 0;
     while ((b.state === 'fly' || b.state === 'roll') && n++ < 6000) { const e = s.step(b); if (roll === 'line' && n % 12 === 0) pts.push({ x: b.x, z: b.z }); if (!land && e?.startsWith?.('bounce')) { land = { x: b.x, z: b.z }; if (!roll) break; } if (e === 'splash') { land ??= { x: b.x, z: b.z }; break; } }
     return { land: land || { x: b.x, z: b.z }, end: { x: b.x, z: b.z }, pts, state: b.state };
   }
@@ -104,7 +115,7 @@ export class Play {
       const p = this.predict(this.tick, 'line'); this.w.setAim(null); this.w.setLine([{ x: b.x, z: b.z }, ...p.pts.slice(0, Math.max(3, Math.ceil(p.pts.length * this.L.read * .8)))], .022); this.land = null;
     } else if (this.putting) {
       const flat = this.dist, need = Math.max(.4, flat + this.dh / this.sim.greenMu * .72); if (full) this.puttMax = clamp(Math.max(flat, need) * 1.7 + .8, 2.5, 60);
-      this.tick = clamp((need + .38) / this.puttMax, .05, 1); const p = this.predict(this.tick, 'line'); this.w.setAim(null); const n = Math.max(2, Math.ceil(p.pts.length * this.L.read * lerp(.75, 1.1, this.o.attr.putting / 100) * (this.lit ? 1.6 : 1))); this.w.setLine([{ x: b.x, z: b.z }, ...p.pts.slice(0, n)], .022); this.land = null;
+      this.tick = clamp((need + .38) / this.puttMax, .05, 1); const p = this.predict(this.tick, 'line'); this.w.setAim(null); const n = Math.max(2, Math.ceil(p.pts.length * this.L.read * lerp(.75, 1.1, this.o.attr.putting / 100) * (this.lit ? this.lit.line ? 9 : 1.6 : 1))); this.w.setLine([{ x: b.x, z: b.z }, ...p.pts.slice(0, n)], .022); this.land = null;
     } else {
       if (full) { const t = this.dist; let lo = .08, hi = 1; if (along(this.predict(1, true).end) < t) this.tick = null; else { for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; along(this.predict(m, true).end) < t ? lo = m : hi = m; } this.tick = (lo + hi) / 2; } }
       const p = this.predict(this.tick ?? 1); this.land = p.land; this.w.setLine(null); this.w.setAim(p.land, clamp(Math.hypot(p.land.x - b.x, p.land.z - b.z) * .028, .7, 6));
@@ -151,18 +162,18 @@ export class Play {
   swingStart() { this.marked = false; if (this.dirty) { this.dirty = false; clearTimeout(this.rt); this.refresh(true); } this.state = 'swing'; this.w.stepUp(.2); if (this.zoom) { this.zoom = 0; this.camAddress(); this.w.wk = 11; this.hud.zoomed(0); } this.hud.swinging(true); }
   swingCancel(msg) { this.state = 'aim'; this.w.golfer.swingTo(0); this.hud.swinging(false); this.hud.swing(this, null); if (msg) this.hud.toast(msg); }
   hit(sw) {
-    const o = this.opts(), b = this.ball; this.from = { x: b.x, y: b.y, z: b.z, lie: this.lie }; this.dry = { x: b.x, z: b.z }; this.b = Shot.snap(makeShot({ x: b.x, y: b.y, z: b.z }, sw, o)); this.sw = sw; this.strokes++; if (this.f.mini) this.hold = this.w.golfer.strike(sw.power, true); { const seed = this.f.mini ? stamp(this.f.clock + this.hold) : Math.floor(Math.random() * 65536); /* on mini golf this is where the obstacles are when the ball leaves */ this.sim.phase?.(seed); this.sim.random = rng(seed); this.rec = { seed, club: this.club.id, lie: this.lie, power: clamp(sw.power, 0, 1.1), cup: this.L.cup, v: { ...this.b }, next: null, strokes: this.strokes, flags: Shot.OPEN | (this.lit ? SPECIAL : 0) }; this.recs.push(this.rec); if (this.lit) { this.spent++; this.high(true); this.lit = false; } this.o.party?.launched(this.rec); } if (this.putting) this.stats.putts++;
+    this.throw(true); const o = this.opts(), b = this.ball; this.from = { x: b.x, y: b.y, z: b.z, lie: this.lie }; this.dry = { x: b.x, z: b.z }; this.b = Shot.snap(makeShot({ x: b.x, y: b.y, z: b.z }, sw, o)); this.sw = sw; this.strokes++; if (this.f.mini) this.hold = this.w.golfer.strike(sw.power, true); { const seed = this.f.mini ? stamp(this.f.clock + this.hold) : Math.floor(Math.random() * 65536); /* on mini golf this is where the obstacles are when the ball leaves */ this.sim.phase?.(seed); this.sim.random = rng(seed); this.rec = { seed, club: this.club.id, lie: this.lie, power: clamp(sw.power, 0, 1.1), cup: this.L.cup * (this.lit?.cup || 1), v: { ...this.b }, next: null, strokes: this.strokes, flags: Shot.OPEN | (this.lit ? SPECIAL : 0) }; this.recs.push(this.rec); if (this.lit) { this.spent++; this.high(true); this.lit = false; } this.stunk = this.w.golfer.stunk = false; this.o.party?.launched(this.rec); } if (this.putting) this.stats.putts++;
     this.state = 'fly'; this.t = 0; this.acc = 0; this.carry = null; this.apex = 0; this.speed = 1; this.w.setAim(null); this.w.setLine(null); this.w.stepUp(.01); if (!this.f.mini) this.hold = this.w.golfer.strike(sw.power * (this.shot === 'full' ? 1 : .5), this.putting); this.contact = () => { audio.hit(this.club.id, clamp(.35 + sw.power * .7), this.lie); this.w.fx.strike(b, this.lie, this.aim, sw.power, this.w.golfer.kind); }; if (this.pal) this.pal.act.gz = [-.9, 0, 0]; if (this.lie === 'tee' && this.club.id === 'D') navigator.userActivation?.hasBeenActive && navigator.vibrate?.(12);
     this.hud.swinging(false); this.hud.flying(this, sw); this.w.trailAdd(V(this.b.x, this.b.y, this.b.z));
   }
   // The computer plays this shot: read the line, stay out of trouble, then swing.
   auto(level) {
-    { const n = this.specials, left = this.o.holes.length - this.k; if (n && !this.putting && this.yd > 60 && Math.random() < (this.lie === 'tee' && this.h.par > 3 ? .6 : .3) * n / left * 1.6) this.special(true); }
+    { const n = this.specials, left = this.o.holes.length - this.k; const m = move(this.w.golfer.look).best, far = this.lie === 'tee' && this.h.par > 3 || this.yd > 230, fit = m === 'green' ? this.putting ? this.dist > 2 && this.dist < 9 : this.yd > 20 && this.yd < 170 : m === 'lie' ? ['rough', 'deep', 'bunker'].includes(this.lie) || this.yd > 60 && left <= n * 2 : m === 'long' ? far : !this.putting && this.yd > 60; if (n && fit && Math.random() < (m === 'any' && !far ? .3 : .6) * n / left * 1.6) this.special(true); }
     const f = this.f, b = this.ball, side = p => (p.x - b.x) * Math.cos(this.aim) + (p.z - b.z) * Math.sin(this.aim), bad = p => p.state === 'water' || !f.mini && ['water', 'ob'].includes(f.inBounds(p.end.x, p.end.z) ? f.surface(p.end.x, p.end.z) : 'ob');
     if (!f.mini) { for (let i = 0; i < 3; i++) { const p = this.predict(this.tick ?? 1, this.putting ? 'line' : true), at = this.putting ? p.pts.reduce((m, q) => Math.hypot(q.x - f.pin.x, q.z - f.pin.z) < Math.hypot(m.x - f.pin.x, m.z - f.pin.z) ? q : m, p.end) : p.end, far = Math.max(1, Math.hypot(at.x - b.x, at.z - b.z)), t = this.putting ? side(at) - side(f.pin) : side(at); if (Math.abs(t) < .02) break; this.aim -= clamp(t / far, -.3, .3) * (this.putting ? .85 : .9); }
       this.refresh(true); if (!this.putting && bad(this.predict(this.tick ?? 1, true))) { const a = this.aim, w = this.tick ?? 1; let ok = false; for (const [q, d] of [[1, .05], [1, -.05], [.88, 0], [1, .1], [1, -.1], [.75, 0], [.88, .1], [.88, -.1], [.6, 0], [1.06, 0], [.5, .15], [.5, -.15]]) { this.aim = a + d; if (!bad(this.predict(Math.min(1, w * q), true))) { this.tick = Math.min(1, w * q); ok = true; break; } } if (!ok) this.aim = a; } }
     const B = BOTS[level] || BOTS.standard, wait = f.mini && f.movers.length ? this.gap(B) : 0, g = () => (Math.random() + Math.random() + Math.random() - 1.5) / .75, p = clamp((this.tick ?? 1) * (1 + g() * B.p), .03, 1.02), dev = clamp(g() * B.d, -1, 1); this.plan = { power: p, dev, tempo: 0, ang: dev * 15, dur: 200 };
-    this.dirty = false; this.camAddress(); this.w.address(b, this.aim, this.club); this.w.setAim(null); this.w.setLine(null); this.hud.watching(this); this.state = 'think'; this.t = this.quick ? .55 : this.lit ? -7.2 : -.2 - Math.random() * .7; if (wait) this.t = 1.95 - wait;
+    this.dirty = false; this.camAddress(); this.w.address(b, this.aim, this.club); this.w.setAim(null); this.w.setLine(null); this.hud.watching(this); this.state = 'think'; this.t = this.quick ? .55 : this.lit ? -.1 - lasts(this.lit.act) : -.2 - Math.random() * .7; if (wait) this.t = 1.95 - wait;
   }
   // Mini golf with moving parts: the computer waits for its moment, and picks its pace to match. Seconds until the putt.
   gap(B) {
@@ -174,13 +185,13 @@ export class Play {
     const f = this.f, b = this.ball = { x: from.x, y: f.height(from.x, from.z), z: from.z }; this.from = { ...b, lie: r.lie }; this.dry = { x: b.x, z: b.z }; this.lie = r.lie; this.club = clubById(r.club); this.aim = Math.atan2(r.v.vx, -r.v.vz); this.dist = Math.hypot(f.pin.x - b.x, f.pin.z - b.z); this.yd = this.dist * YD; this.dh = f.pin.y - b.y; this.land = null; this.zoom = 0; this.shot = 'full'; this.rec2 = r; this.rim = null; this.contact = null;
     this.sim.phase?.(r.seed); if (f.mini) f.clock = r.seed / TICK - 1.75;
     this.sim.random = rng(r.seed); this.sim.cup = CUP * r.cup; this.b = { x: b.x, y: b.y + .02135, z: b.z, ...r.v, state: r.club === 'P' ? 'roll' : 'fly', t: 0 }; if (r.club === 'P') this.b.vy = 0;
-    this.w.trailClear(); this.w.placeBall({ ...b, y: b.y + .0213 }); this.w.plantGrass(b); this.w.grid(this.putting && !this.filming ? .6 : 0); this.w.focus = null; this.w.pre = null; this.w.nearHint = undefined; this.w.setAim(null); this.w.setLine(null); this.w.hidePin = this.putting && this.dist < (f.mini ? 2.4 : 7); this.w.golfer.actor = null; this.camAddress(); this.w.address(b, this.aim, this.club); this.w.snap(); this.viewing = done; this.state = 'watch'; this.t = 0; this.lit = false; this.high(false); if (r.flags & SPECIAL) { if (this.filming || this.quick) this.high(true); else { this.rip(words(this.w.golfer.look)); this.t = -7.2; } } this.hud.watching(this);
+    this.w.trailClear(); this.w.placeBall({ ...b, y: b.y + .0213 }); this.w.plantGrass(b); this.w.grid(this.putting && !this.filming ? .6 : 0); this.w.focus = null; this.w.pre = null; this.w.nearHint = undefined; this.w.setAim(null); this.w.setLine(null); this.w.hidePin = this.putting && this.dist < (f.mini ? 2.4 : 7); this.w.golfer.actor = null; this.camAddress(); this.w.address(b, this.aim, this.club); this.w.snap(); this.viewing = done; this.state = 'watch'; this.t = 0; this.lit = false; this.high(false); if (r.flags & SPECIAL) { if (this.filming || this.quick) this.high(true); else { const m = move(this.w.golfer.look); this.rip(m); this.t = -.1 - lasts(m.act); } } this.hud.watching(this);
   }
   // ---- every frame
   // Touching the rim is not enough: the ball has to have got away from the hole, or stopped outside it.
   lipped(b, pin) { return b.state !== 'holed' && (Math.hypot(b.x - pin.x, b.z - pin.z) > .22 || b.state === 'rest'); }
   tick_(dt) { if (this.preOn !== !!this.w.pre) { this.preOn = !!this.w.pre; this.hud.root.classList.toggle('pre', this.preOn); }
-    if (this.state === 'paused') return; if (this.f?.mini && !(this.state === 'fly' && !this.contact)) this.f.clock += dt; if (this.sink) this.sinkTick(dt); if (this.due && (this.due.t -= dt) <= 0) { const d = this.due; this.due = null; d.fn(); return; }
+    if (this.state === 'paused') return; if (this.f?.mini && !(this.state === 'fly' && !this.contact)) this.f.clock += dt; this.w.hole = this.sim ? this.sim.cup / CUP : 1; if (this.tapped) this.tapTick(dt); if (this.sink) this.sinkTick(dt); if (this.due && (this.due.t -= dt) <= 0) { const d = this.due; this.due = null; d.fn(); return; }
     if (this.state === 'intro') { this.t += dt; if (this.tour) { if (this.t < this.tour) return this.townCam(this.t / this.tour); this.tour = this.t = 0; this.introCam(0); this.w.snap(); } this.introCam(this.t / 4.6); if (this.t > (this.quick ? .9 : 5.2)) this.endIntro(); return; }
     if (this.state === 'aim' && this.dirty) { this.dirty = false; this.camAddress(); this.w.address(this.ball, this.aim, this.club); if (this.putting) this.refresh(false); else { const p = this.predict(this.tick ?? 1); this.land = p.land; this.w.setAim(p.land, clamp(Math.hypot(p.land.x - this.ball.x, p.land.z - this.ball.z) * .028, .7, 6)); this.hud.update(this); } }
     if (this.state === 'watch') { const t = this.t += dt, p = this.rec2.power * (this.putting ? 1 : .96), G = this.w.golfer; if (t > .1 && this.w.pre) this.w.stepUp(.3); if (t < .7) return; if (this.rec2.flags & SPECIAL && !this.hazy) this.high(true); if (t < 1.5) G.swingTo(p * smooth(.7, 1.45, t), 0); else { this.state = 'fly'; this.t = 0; this.acc = 0; this.carry = null; this.apex = 0; this.speed = 1; this.hold = G.strike(this.rec2.power, this.putting); this.contact = () => { audio.hit(this.club.id, clamp(.35 + this.rec2.power * .7), this.lie); this.w.fx.strike(this.ball, this.lie, this.aim, this.rec2.power, G.kind); }; this.w.trailAdd(V(this.b.x, this.b.y, this.b.z)); } return; }
@@ -216,7 +227,7 @@ export class Play {
     const t = Calls.line({ mini: !!f.mini, strokes: this.viewing ? this.rec2.strokes : this.strokes, par: this.h.par, putt: this.putting, from: Math.hypot(q.x - p.x, q.z - p.z), lie: this.lie, left, yards: Math.hypot(b.x - q.x, b.z - q.z) * YD, end, lip: this.rimmed && end !== 'hole', name: look.length > 12 ? look.split(' ')[0] : look }, this.said ??= []); if (t) this.hud.call(t);
   }
   settle() {
-    if (this.state !== 'settle') return; this.high(false); this.comment(); this.rimmed = false; if (this.viewing) { const v = this.viewing; this.viewing = null; this.state = 'wait'; return v(); }
+    if (this.state !== 'settle') return; this.high(false); this.comment(); this.rimmed = false; if (this.viewing) { const v = this.viewing; this.viewing = null; this.state = 'wait'; return this.rec2.flags & Shot.TAPIN && b.state !== 'holed' ? this.tap(b, v) : v(); }
     const run = this.run, b = this.b, f = this.f, go = (msg, tone, flag = 0) => { this.hud.banner(msg, tone); this.state = 'wait'; this.log(flag); this.later(() => this.state === 'wait' && this.run === run && this.upNext(), msg ? 1300 : 350); };
     if (this.o.contest) return this.measured(); if (b.state === 'holed') return this.holed(); const total = Math.hypot(b.x - this.from.x, b.z - this.from.z) * YD, s = f.surface(b.x, b.z);
     if (this.strokes === 1 && this.h.par > 3) { const ok = s === 'fairway' || s === 'green' || s === 'fringe'; this.stats.fw = ok; if (ok) this.stats.drive = Math.round(total); }
@@ -224,7 +235,7 @@ export class Play {
     if (b.state === 'water') { this.strokes++; const d = this.dropSpot(); this.ball = this.grid({ ...d }); audio.groan(); this.w.groan(.8); if (this.limit()) return; return go(['In the water', 'One-stroke penalty. Dropping by the hazard.'], 'bad', Shot.WET); }
     if (s === 'ob') { this.strokes++; this.ball = { ...this.from }; audio.groan(); if (this.limit()) return; return go(['Out of bounds', 'Stroke and distance. Playing again from the same spot.'], 'bad', Shot.OUT); }
     this.ball = this.grid({ x: b.x, z: b.z }); const left = Math.hypot(f.pin.x - b.x, f.pin.z - b.z); if (s === 'green' && this.strokes <= this.h.par - 2) this.stats.gir = true;
-    if (left < this.L.tap && s === 'green' && (!f.mini || f.clear(b.x, b.z, f.pin.x, f.pin.z, 0) && Math.abs(b.y - f.pin.y) < .1)) { this.strokes++; this.stats.putts++; this.tapin = true; this.drop({ x: 0, y: 0, z: 0, vx: (f.pin.x - b.x) / (left || 1) * .5, vy: 0, vz: (f.pin.z - b.z) / (left || 1) * .5 }, { x: b.x, z: b.z, d: .3 + left * .55 }); return this.later(() => this.holed(), 900 + left * 550); } if (this.limit()) return;
+    if (left < this.L.tap && s === 'green' && (!f.mini || f.clear(b.x, b.z, f.pin.x, f.pin.z, 0) && Math.abs(b.y - f.pin.y) < .1)) { this.strokes++; this.stats.putts++; this.tapin = true; return this.tap(b, () => this.holed()); } if (this.limit()) return;
     const run2 = this.dist > .1 ? ((b.x - this.from.x) * (f.pin.x - this.from.x) + (b.z - this.from.z) * (f.pin.z - this.from.z)) / this.dist - this.dist : 0, past = f.mini || Math.abs(run2) < left * .6 ? 'left' : run2 > 0 ? 'past' : 'short';
     this.sour = ['deep', 'bunker', 'sand'].includes(s) || this.putting; if (this.putting) { const a = new Actor(this.w.golfer, 'ready', { idle: false }); this.w.golfer.fade(.4); a.o.at = [-.75, .1]; a.o.turn = -.7; a.play(left < 1 ? 'facepalm' : 'slump'); } if (this.putting) return go(left < 1.5 ? null : [left * 3.281 > 99 ? `${Math.round(left * YD)} yd ${past}` : `${Math.round(left * 3.281)} ft ${past}`, '']);
     const lie = { fairway: 'Fairway', green: 'On the green', fringe: 'On the fringe', semi: 'First cut', rough: f.course.biome === 'snow' ? 'Snow' : 'Rough', deep: f.course.biome === 'snow' ? 'Deep snow' : 'Deep rough', bunker: 'Bunker', sand: 'Sandy waste', path: 'Cart path', tee: 'Tee box' }[s]; const ft = left * 3.281;

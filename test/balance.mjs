@@ -1,6 +1,6 @@
 // Plays full rounds with human-like swing error to check scoring. Usage: node test/balance.mjs course [course...]
 import { load } from './core.mjs'; import { Field } from '../src/core/field.js'; import { Sim } from '../src/core/physics.js'; import { makeShot, suggestClub, maxCarry, clubById } from '../src/core/clubs.js'; import { rng, clamp, YD } from '../src/core/rng.js';
-const G = { Rookie: 46, Pro: 76 }, LV = { assist: .3, cup: 1.08, tap: .42 };
+const G = { Rookie: 46, Pro: 76 }, LV = { assist: .3, cup: 1.08, tap: .22 };
 for (const id of process.argv.slice(2)) { const c = await load(id), t0 = Date.now(), res = [];
   for (const [nm, v] of Object.entries(G)) for (const [hn, pe, de] of [['good', .02, .16], ['avg', .035, .3]]) {
     const attr = { power: v, accuracy: v, irons: v, short: v, putting: v, recovery: v }, r = rng(id + nm + hn + (process.env.SEED || "")); let tot = 0, par = 0, putts = 0, gir = 0, fw = 0, fwn = 0, pen = 0, max = 0, holesN = 0, first = [];

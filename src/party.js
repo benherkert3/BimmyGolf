@@ -6,8 +6,9 @@ import { LEVELS } from './play.js';
 import { nextUp, honours, decided } from './core/match.js';
 import { HOLED, OPEN, PICKED, TAPIN } from './core/shots.js';
 import { vapes } from './core/looks.js';
-import { SPECIAL, spent, words } from './core/special.js';
+import { SPECIAL, spent, move } from './core/special.js';
 import { audio } from './audio.js';
+import { Ride } from './ride.js';
 import * as Con from './core/contest.js';
 import * as Bets from './core/bets.js';
 import * as T from './core/teams.js';
@@ -35,7 +36,7 @@ export class Party {
   call() { const p = this.up || this.me[0]; if (!this.canCall()) return; p.call = !p.call; this.say(p.call ? `Hole it and each pays ${Bets.cash(this.bet)}. Miss and you do.` : null, 4200); return p.call ? p : null; }
   betBtn() { const e = $('#btnBet'), p = this.up || this.me[0], on = this.canCall(), k = `${on} ${!!p?.call}`; if (this.bk === k) return; this.bk = k; e.hidden = !on; e.textContent = p?.call ? `On for ${Bets.cash(this.bet)}` : 'Double or nothing'; e.setAttribute('aria-pressed', !!p?.call); }
   end() {
-    if (this.ended) return; this.ended = true; clearTimeout(this.tm); clearInterval(this.poll); this.rivals.clear(); this.w.swap(this.own); this.own.g.visible = false; for (const p of this.players) if (p.g) { this.w.cast = this.w.cast.filter(q => q !== p.g); this.w.scene.remove(p.g.g); p.g.dispose(); } for (const p of this.players) { clearTimeout(p.sayT); if (p.guest) { this.w.leave(p.guest); p.guest = null; } } $('#party').hidden = $('#turn').hidden = $('#btnBet').hidden = true;
+    if (this.ended) return; this.park(); this.ended = true; clearTimeout(this.tm); clearInterval(this.poll); this.rivals.clear(); this.w.swap(this.own); this.own.g.visible = false; for (const p of this.players) if (p.g) { this.w.cast = this.w.cast.filter(q => q !== p.g); this.w.scene.remove(p.g.g); p.g.dispose(); } for (const p of this.players) { clearTimeout(p.sayT); if (p.guest) { this.w.leave(p.guest); p.guest = null; } } $('#party').hidden = $('#turn').hidden = $('#btnBet').hidden = true;
   }
   get k() { return this.play.k; }
   hole(play) {
@@ -65,7 +66,10 @@ export class Party {
     const p = this.players[i], new_ = this.last !== p; this.up = p; this.board(); this.scene(p); if (p.kind === 'far') { this.news = use; return this.follow(p); }
     const go = () => { if (this.ended) return; this.last = p; this.load(p); this.play.setup(); const cpu = p.kind === 'cpu'; if (cpu) this.play.auto(p.level); this.say((use ? use + '\n' : '') + (cpu ? `${p.name}'s shot` : this.players.length > 1 && (this.me.length > 1 || this.order !== 'together') ? (this.me.length > 1 ? `${p.name} to play` : 'Your turn') : '') || null, use ? 3200 : 2200); }; if (new_ && p.kind === 'me' && this.me.length > 1 && this.handoff && this.held !== p) { this.play.state = 'wait'; this.play.hud.show(false); this.look(p); this.handoff(p, () => { this.held = p; go(); }); } else go();
   }
-  load(p) { const P = this.play, s = p.st; this.w.swap(p.g); P.L = p.kind === 'cpu' ? { ...LEVELS.standard, wind: true } : LEVELS[p.level] || LEVELS.standard; P.o.level = p.level; P.ball = { ...s.ball }; P.strokes = s.strokes; P.stats = s.stats; P.recs = s.recs; P.o.vape = vapes(p.look.id); P.sour = p.sour; P.since = p.since; P.spent = p.sp.reduce((a, n) => a + (n || 0), 0); }
+  load(p) { const P = this.play, s = p.st; this.w.swap(p.g); P.L = p.kind === 'cpu' ? { ...LEVELS.standard, wind: true } : LEVELS[p.level] || LEVELS.standard; P.o.level = p.level; P.ball = { ...s.ball }; P.strokes = s.strokes; P.stats = s.stats; P.recs = s.recs; P.o.vape = vapes(p.look.id); P.sour = p.sour; P.since = p.since; P.spent = p.sp.reduce((a, n) => a + (n || 0), 0); this.waft(p); }
+  // Necco's cloud: whoever swings next against him does it in there. waft: put it round the golfer who is up.
+  waft(p) { const P = this.play; P.stunk = this.w.golfer.stunk = !!p.stunk && !P.f.mini && !this.contest; if (P.stunk && p.kind === 'me') this.hud.toast('Necco’s cloud is still hanging here. Swings go wide more'); }
+  reek(p, r) { if (!(r.flags & SPECIAL) || !move(p.look).stink) return; for (const q of this.players) if (q !== p && q.kind !== 'ghost' && !q.gone && !(this.team && q.team === p.team)) { q.stunk = true; if (this.order === 'together' && q.kind === 'me') this.waft(q); } }
   keep(p) { const P = this.play; p.st.strokes = P.strokes; p.st.stats = P.stats; p.st.ball = { ...P.ball }; p.sour = P.sour; p.since = P.since; }
   look(p) { const P = this.play; P.ball = { ...p.st.ball }; this.w.placeBall({ ...P.ball, y: P.ball.y + .0213 }); const a = Math.atan2(P.f.pin.x - P.ball.x, -(P.f.pin.z - P.ball.z)); this.w.want(...this.w.behind(P.ball, a, 6.5, 2.4, 20, 0), 3); }
   // Everyone else stands and watches, or shows as a ball on the grass.
@@ -80,7 +84,7 @@ export class Party {
   rest(p) { if (!p.g) return; p.g.g.visible = false; this.w.cast = this.w.cast.filter(q => q !== p.g); }
   // ---- shots from this device
   launched(r) { const p = this.up || this.me[0]; if (this.order === 'together') p.st.strokes = this.play.strokes; p.sp[this.k] = spent(p.st.recs); this.share(); if (this.order === 'together') for (const g of this.players) if (g.kind === 'ghost') this.ghost(g, p.st.recs.length - 1); }
-  settled(r) { const p = this.up || this.me[0]; this.keep(p); if (p.call) { p.call = false; const w = !!(r.flags & HOLED) && !(r.flags & (PICKED | TAPIN)); p.side[this.k] = w ? 1 : -1; const n = this.players.length > 2 ? ' from everyone' : ''; this.say(w ? `Double! ${p.name} takes another ${Bets.cash(this.bet)}${n}` : `Missed. ${p.name} pays ${Bets.cash(this.bet)}${n ? ' to everyone' : ''}`, 3200); } this.pair(); this.share(); this.board(); }
+  settled(r) { const p = this.up || this.me[0]; p.stunk = false; this.keep(p); this.reek(p, r); if (p.call) { p.call = false; const w = !!(r.flags & HOLED) && !(r.flags & (PICKED | TAPIN)); p.side[this.k] = w ? 1 : -1; const n = this.players.length > 2 ? ' from everyone' : ''; this.say(w ? `Double! ${p.name} takes another ${Bets.cash(this.bet)}${n}` : `Missed. ${p.name} pays ${Bets.cash(this.bet)}${n ? ' to everyone' : ''}`, 3200); } this.pair(); this.share(); this.board(); }
   holed(h) { // called by the round when a local ball is finished
     const p = this.up || this.me[0]; if (this.team !== 'scramble') { this.keep(p); p.st.done = true; p.card[this.k] = h.strokes; (p.sheet ??= []).push(h); this.scored(p); } if (p.kind === 'cpu') this.crow(p, h); this.share(); this.board(); const run = this.play.run; this.play.later(() => { if (this.ended || this.play.run !== run) return; this.w.focus = null; this.w.nearHint = undefined; this.turn(); }, this.contest ? 2100 : h.strokes < h.par ? 3600 : 2300);
   }
@@ -93,7 +97,7 @@ export class Party {
   // They have already moved on: take their score for this hole as it stands.
   passed(p) { const n = p.net; if (!n || p.st.done) return p.st.done; if (n.k > this.k || n.over) { const v = n.card[this.k]; p.st.done = p.st.passed = true; p.card[this.k] = v ?? (this.contest ? Con.MISS : this.play.h.par + 5); p.st.strokes = p.card[this.k]; return true; } return false; }
   absorb(p, quick) { // catch up with everything they have sent for this hole
-    const n = p.net; if (!n || this.passed(p) || n.k !== this.k) return; p.st.recs = n.recs; const f = this.play.f; while (p.st.seen < n.recs.length) { const r = n.recs[p.st.seen]; if (r.flags & OPEN) break; const from = { ...p.st.ball }; this.apply(p, r); if (!quick && r.flags & SPECIAL) this.hud.toast(`${p.name} is ${words(p.look).on.toLowerCase()}`); if (!quick) this.rivals.fly(p.id, r, from, () => this.board()); } if (quick && p.st.strokes && !p.st.done) this.rivals.set(p.id, p.st.ball);
+    const n = p.net; if (!n || this.passed(p) || n.k !== this.k) return; p.st.recs = n.recs; const f = this.play.f; while (p.st.seen < n.recs.length) { const r = n.recs[p.st.seen]; if (r.flags & OPEN) break; const from = { ...p.st.ball }; this.apply(p, r); if (!quick) this.reek(p, r); if (!quick && r.flags & SPECIAL) this.hud.toast(`${p.name} ${move(p.look).did}`); if (!quick) this.rivals.fly(p.id, r, from, () => this.board()); } if (quick && p.st.strokes && !p.st.done) this.rivals.set(p.id, p.st.ball);
   }
   follow(p) { // watch the next shot of an online player
     const P = this.play; this.last = p; if (this.passed(p)) { this.wait = null; return this.turn(); } const r = p.net?.k === this.k ? p.net.recs[p.st.seen] : null;
@@ -101,17 +105,25 @@ export class Party {
     this.wait = null; const live = p.net.recs; p.st.recs = live; this.w.swap(p.g); this.say(`${this.news ? this.news + '\n' : ''}${p.name}'s shot`); this.news = null; P.strokes = p.st.strokes + 1; P.watch(r, p.st.ball, () => this.arrive(p, p.st.seen, 0));
   }
   arrive(p, n, t) { // the shot has landed here; its official result may be a moment behind
-    if (this.ended) return; if (this.passed(p)) return this.turn(); const r = p.net?.k === this.k ? p.net.recs[n] : null; if (!r || r.flags & OPEN) { if (t < 40) { this.tm = setTimeout(() => this.arrive(p, n, t + 1), 250); return; } return this.follow(p); } p.st.recs = p.net.recs; this.apply(p, r); this.w.placeBall({ ...p.st.ball, y: p.st.ball.y + .0213 }); this.board(); const d = r.strokes - this.play.h.par; if (this.contest) { const v = p.card[this.k]; this.hud.banner([`${p.name}: ${Con.text(this.contest, v)}`, this.top?.v === v && v < Con.MISS ? 'The one to beat' : ''], this.top?.v === v ? 'good' : ''); } else if (r.flags & HOLED) this.hud.banner([`${p.name}: ${r.strokes}`, d < -1 ? 'Eagle or better' : d === -1 ? 'Birdie' : d === 0 ? 'Par' : d === 1 ? 'Bogey' : `${d} over`], d < 0 ? 'good' : ''); const run = this.play.run; this.tm = setTimeout(() => this.play.run === run && this.turn(), r.flags & HOLED ? 1500 : 800);
+    if (this.ended) return; if (this.passed(p)) return this.turn(); const r = p.net?.k === this.k ? p.net.recs[n] : null; if (!r || r.flags & OPEN) { if (t < 40) { this.tm = setTimeout(() => this.arrive(p, n, t + 1), 250); return; } return this.follow(p); } p.st.recs = p.net.recs; this.apply(p, r); this.reek(p, r); this.w.placeBall({ ...p.st.ball, y: p.st.ball.y + .0213 }); this.board(); const d = r.strokes - this.play.h.par; if (this.contest) { const v = p.card[this.k]; this.hud.banner([`${p.name}: ${Con.text(this.contest, v)}`, this.top?.v === v && v < Con.MISS ? 'The one to beat' : ''], this.top?.v === v ? 'good' : ''); } else if (r.flags & HOLED) this.hud.banner([`${p.name}: ${r.strokes}`, d < -1 ? 'Eagle or better' : d === -1 ? 'Birdie' : d === 0 ? 'Par' : d === 1 ? 'Bogey' : `${d} over`], d < 0 ? 'good' : ''); const run = this.play.run; this.tm = setTimeout(() => this.play.run === run && this.turn(), r.flags & HOLED ? 1500 : 800);
   }
   // Computer golfers have opinions too. Only on this device, so nobody else misses the joke.
   crow(p, h) { if (this.send || this.play.quick || Math.random() > (h.strokes < h.par ? .6 : .12)) return; const d = h.strokes - h.par; setTimeout(() => this.emote(p, d < 0 ? MOVES[Math.floor(Math.random() * 7)][0] : null, PHRASES[(d < 0 ? [7, 8, 9, 10] : [3, 5, 1])[Math.floor(Math.random() * 3)]]), 900); }
   // Trash talk: a line by their name, and a move by their golfer wherever they can be seen.
   emote(p, act, text) {
     if (this.ended) return; if (text) { p.says = text; clearTimeout(p.sayT); p.sayT = setTimeout(() => { p.says = null; if (!this.ended) this.board(); }, 4000); this.board(); if (this.sheet) this.hud.toast(`${p.name}: ${text}`); }
-    const P = this.play, w = this.w; if (!act || this.sheet || !['aim', 'wait'].includes(P.state)) return; if (p === this.up && p.g && w.golfer === p.g) { w.before(act, audio.vape); return; } if (p.g?.g.visible && w.cast.includes(p.g) && p.g.act) { p.g.act.play(act); return; } this.cameo(p, act);
+    const P = this.play, w = this.w; if (act && this.ride) this.ride.act(p.id, act); if (!act || this.sheet || !['aim', 'wait'].includes(P.state)) return; if (p === this.up && p.g && w.golfer === p.g) { w.before(act, audio.vape); return; } if (p.g?.g.visible && w.cast.includes(p.g) && p.g.act) { p.g.act.play(act); return; } this.cameo(p, act);
   }
+  // The golfer on screen for a player, made when first needed.
+  body(p) { if (p.g || p.guest) return p.g || p.guest; return p.making ??= (async () => { const g = new Golfer(p.look, { fine: false }); g.g.visible = false; try { await g.ready; } catch { return null; } finally { p.making = null; } if (this.ended) { g.dispose(); return null; } this.w.scene.add(g.g); return p.guest = g; })(); }
+  // Between holes everyone piles into the cart. Not on mini golf, in contests, or with nobody to share it.
+  drive() {
+    const f = this.play.f; if (this.ride || this.ended || !f || f.mini || this.contest || this.complete || this.lost) return; const l = this.players.filter(p => !p.gone).slice(0, 4); if (l.length < 2) return; const R = new Ride(this.w, f); if (!R.start()) return; this.ride = R; this.pop?.off(); l.sort((a, b) => (b.kind === 'me') - (a.kind === 'me')); // this device's player drives
+    l.forEach(async (p, i) => { const g = await this.body(p); if (g && this.ride === R && R.on) R.board({ g, look: p.look, id: p.id }, i); });
+  }
+  park() { this.ride?.stop(); this.ride = null; }
   async cameo(p, act) { // they pop up beside the ball for a moment
-    let g = p.g || p.guest; if (!g) { if (p.making) return; p.making = true; try { g = new Golfer(p.look, { fine: false }); g.g.visible = false; await g.ready; } catch { return; } finally { p.making = false; } if (this.ended) return g.dispose(); this.w.scene.add(g.g); p.guest = g; }
+    const g = await this.body(p); if (!g) return;
     const P = this.play, f = P.f, b = P.ball; if (this.sheet || !['aim', 'wait'].includes(P.state) || this.w.golfer === g) return; const a = Math.atan2(this.w.wl.x - this.w.wp.x, -(this.w.wl.z - this.w.wp.z)), s = Math.sin(a), c = Math.cos(a), tall = innerWidth < innerHeight, on = tall ? 2.5 : 1.6, side = tall ? 1.05 : 2.1, x = b.x + s * on + c * side, z = b.z - c * on + s * side; if (!f.inBounds(x, z) || f.isWater(x, z)) return;
     if (!this.w.cast.includes(g)) this.w.cast.push(g); this.w.put(g, x, z, Math.atan2(-c, -s)); const A = g.act = new Actor(g, 'easy', { smoke: this.w.smoke, sound: audio.vape, idle: false }), off = () => { if (this.pop?.g !== g) return; this.pop = null; if (g === p.g) this.rest(p); else { g.g.visible = false; this.w.cast = this.w.cast.filter(q => q !== g); } }; if (this.pop && this.pop.g !== g) this.pop.off(); this.pop = { g, off, t: 7 }; A.play(act, 1, () => setTimeout(off, 350));
   }
@@ -120,10 +132,10 @@ export class Party {
   finish() { this.over = true; this.wait = null; this.say(null); this.play.hud.show(false); for (const g of this.players) if (g.kind === 'ghost') { const l = g.st.recs.at(-1); if (l) { g.st.done = true; g.card[this.k] = l.strokes; } } this.sheet = true; this.share(); this.board(); this.onHole(); }
   get allIn() { return this.players.every(p => p.gone || p.st.done || this.passed(p)); }
   get complete() { return this.k >= this.play.o.holes.length - 1 || (v => decided(v.game, v.cards, this.play.o.holes.length))(this.view()); }
-  next() { const P = this.play; this.sheet = false; if (this.complete) return true; P.k++; P.hole(); return false; }
+  next() { const P = this.play; this.park(); this.sheet = false; if (this.complete) return true; P.k++; P.hole(); return false; }
   share(over) { if (!this.send) return; const m = this.me[0]; const cpu = this.players.filter(p => p.kind === 'cpu').map(p => ({ id: p.id, card: p.card, sp: p.sp, recs: p.st.recs })); this.send({ k: this.k, card: m.card, side: m.side, sp: m.sp, recs: m.st.recs, over: !!over, ...(cpu.length ? { cpu } : {}) }); }
   // ---- on screen
-  tick(dt) { this.betBtn(); if (this.pop && ((this.pop.t -= dt) < 0 || this.sheet || !['aim', 'wait', 'paused'].includes(this.play.state))) this.pop.off(); this.rivals.tick(dt); this.rivals.draw(this.play.state === 'swing' || this.play.state === 'intro' || this.sheet); }
+  tick(dt) { this.ride?.tick(dt); this.betBtn(); if (this.pop && ((this.pop.t -= dt) < 0 || this.sheet || !['aim', 'wait', 'paused'].includes(this.play.state))) this.pop.off(); this.rivals.tick(dt); this.rivals.draw(this.play.state === 'swing' || this.play.state === 'intro' || this.sheet); }
   say(t, ms) { const e = $('#turn'); clearTimeout(this.st); e.hidden = !t; if (t) { e.textContent = t; if (ms) this.st = setTimeout(() => e.hidden = true, ms); } }
   // 2v2: one plate for each team, with whoever is up in bold.
   teams() {

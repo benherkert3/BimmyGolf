@@ -2,7 +2,6 @@
 import { launch, speedFor } from './physics.js';
 import { SURF } from './field.js';
 import { clamp, lerp, YD } from './rng.js';
-import { FAR, TRUE } from './special.js';
 const D = Math.PI / 180;
 // carry in yards for a tour-average player, launch in degrees, spin in rpm
 export const CLUBS = [
@@ -29,7 +28,7 @@ export const SHOTS = {
 };
 export const clubById = id => CLUBS.find(c => c.id === id);
 export const NEUTRAL = { power: 70, accuracy: 70, irons: 70, short: 70, putting: 70, recovery: 70 };
-export const powerScale = a => lerp(.78, 1.07, clamp(a.power / 100)) * (a.boost ? FAR : 1); // 74 = table distance
+export const powerScale = a => lerp(.78, 1.07, clamp(a.power / 100)) * (a.boost?.far ?? 1); // 74 = table distance
 const cache = new Map();
 export function speedForCarry(carryM, la, rpm, full) {
   const k = `${carryM.toFixed(1)}|${la.toFixed(3)}|${rpm | 0}`; if (cache.has(k)) return cache.get(k);
@@ -40,7 +39,10 @@ const fullSpeed = new Map();
 const speedOf = c => { if (!fullSpeed.has(c.id)) fullSpeed.set(c.id, speedFor(c.carry / YD, c.la * D, () => c.rpm)); return fullSpeed.get(c.id); };
 export const allowedShots = (club, surf) => club.id === 'P' ? ['putt'] : /W$/.test(club.id) && club.id !== '3W' && club.id !== '5W' ? ['full', 'punch', 'chip', 'flop'] : surf === 'tee' && club.id === 'D' ? ['full', 'punch'] : ['full', 'punch'];
 // Yards this player carries at 100% from this lie.
+// At peace with it: any lie but a tee or a green plays like fairway.
+const eased = (attr, surf) => attr.boost?.lie && !['tee', 'green', 'fringe'].includes(surf) ? 'fairway' : surf;
 export function maxCarry(club, attr, surf = 'fairway', shot = 'full') {
+  surf = eased(attr, surf);
   const S = SURF[surf] || SURF.fairway, rec = attr.recovery / 100;
   let pow = S.pow; if (pow < 1) pow = 1 - (1 - pow) * (club.lie > 1 ? club.lie : 1) * lerp(1.35, .7, rec);
   return club.carry * powerScale(attr) * SHOTS[shot].carry * clamp(pow, .3, 1);
@@ -48,7 +50,7 @@ export function maxCarry(club, attr, surf = 'fairway', shot = 'full') {
 // swing: { power 0..1.1, dev -1..1 (path error, + = right), tempo -1..1 }
 // opts: { club, shot, aim (radians), shape -1..1 (+ = fade right), surf, slope [right, forward], attr, assist 0..1, putt max metres }
 export function makeShot(pos, swing, o, random = Math.random) {
-  const { club, attr } = o, calm = attr.boost ? TRUE : 1, S = SURF[o.surf] || SURF.fairway, g = () => (random() + random() + random() - 1.5) / 1.5;
+  const { club, attr } = o, up = attr.boost, calm = (up?.true ?? 1) * (attr.stink || 1), surf = eased(attr, o.surf), S = SURF[surf] || SURF.fairway, g = () => (random() + random() + random() - 1.5) / 1.5;
   if (club.id === 'P') {
     const skill = attr.putting / 100, off = calm * (swing.dev * lerp(4.6, 1.15, skill) + g() * lerp(1.5, .2, skill)) * D * (1 - .45 * o.assist);
     const dist = o.puttMax * swing.power * (1 + calm * (swing.tempo * .05 * (1 - .5 * skill) + g() * lerp(.16, .03, skill))), v = Math.sqrt(2 * o.puttDecel * Math.max(dist, .02));
@@ -56,12 +58,12 @@ export function makeShot(pos, swing, o, random = Math.random) {
   }
   const sh = SHOTS[o.shot || 'full'], wedge = o.shot === 'chip' || o.shot === 'flop' || club.carry < 125, rough = S.err > 1.05;
   const skill = (club.carry > 210 ? attr.accuracy : wedge ? attr.short : attr.irons) / 100, rec = attr.recovery / 100;
-  let err = club.err * lerp(2.45, .5, skill) * (rough ? 1 + (S.err * Math.max(1, club.lie) - 1) * lerp(1.2, .5, rec) : club.lie > 1.5 && o.surf !== 'tee' ? 1.25 : 1) * (1 - .4 * o.assist) * calm;
+  let err = club.err * lerp(2.45, .5, skill) * (rough ? 1 + (S.err * Math.max(1, club.lie) - 1) * lerp(1.2, .5, rec) : club.lie > 1.5 && surf !== 'tee' ? 1.25 : 1) * (1 - .4 * o.assist) * calm;
   if (swing.power > 1) err *= 1 + (swing.power - 1) * 7;
-  const dev = swing.dev * (1 + .35 * Math.abs(swing.tempo)), [sr, sf] = o.slope || [0, 0];
+  const dev = swing.dev * (1 + .35 * Math.abs(swing.tempo)), [sr, sf] = !up?.lie && o.slope || [0, 0];
   const yards = maxCarry(club, attr, o.surf, o.shot) * swing.power * (1 + swing.tempo * .045 - Math.abs(dev) * .05 + g() * .024 * err);
-  const la = clamp(club.la + sh.la + Math.atan(sf) / D * .6 + (o.loft || 0) * 3 + g() * .5 * err, 3, 62) * D;
-  const rpm = club.rpm * sh.rpm * S.spin * (1 - (o.loft || 0) * .12) * (o.spin ?? 1);
+  const la = clamp(club.la + sh.la + (up?.high || 0) + Math.atan(sf) / D * .6 + (o.loft || 0) * 3 + g() * .5 * err, 3, 62) * D;
+  const rpm = club.rpm * sh.rpm * S.spin * (1 - (o.loft || 0) * .12) * (o.spin ?? 1) * (up?.spin || 1);
   const start = (dev * 3.1 * err + g() * .75 * err) * D - (o.shape || 0) * 4.9 * D; // shaped shots start the other way
   const tilt = (dev * 13 * err + g() * 1.6 * err + (o.shape || 0) * 7.5 - Math.atan(sr) / D * .55) * D;
   const v = speedForCarry(Math.max(2, yards / YD), la, rpm, speedOf(club));

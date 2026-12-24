@@ -2,6 +2,27 @@
 
 Each finished build that goes to the website and the shared Claude link gets an entry here.
 
+## v0.9 (23 December 2026)
+
+A special for every golfer, a cart ride between holes, and menus that fit a phone.
+
+### New
+- Every golfer has their own special. Bimmy gets bimmied. Herk takes a rip, checks his pulse and goes ice cold on the greens. Jason rips and then reads the wind. Swet finds peace and any lie plays like fairway. Chalmers chugs a beer for huge, wobbly power. Lammy pumps up. Necco hotboxes the tee, which is bad news for whoever is next. Bill rolls the dice. Rahimi stays smooth and the ball stops where it lands. They are worth about the same over a round.
+- Between holes with friends, everyone hops in a golf cart and drives to the next one while the scorecard is up: joints, blunts, dab pens, a bong, beers and reactions on the way. At the North Pole the cart has tracks instead of wheels.
+- Change your outfit right where you pick a golfer, and in the online lobby. The others see it straight away.
+- Eyes go red after a rip, and clear up over a minute and a half.
+
+### Better
+- Phone menus are laid out again: every golfer is in view with nothing to scroll sideways, the golfer screen shows more of the golfer, settings take one line each, every career tab is on screen, and cards no longer leave half a row empty.
+- Swet looks his age, with a little grey coming in.
+- Save codes are far shorter, can be sent straight from a phone, and now carry your settings too. Old codes still work. The game also asks the browser not to clear your saves.
+- Tap-ins only count from very close, and your golfer walks up and taps the ball in.
+
+### Fixed
+- The ball always drops into the hole you see. On easier levels the hole counted as wider than it was drawn, so good putts looked like misses. Now it is drawn as wide as it counts.
+- The Next song button in Settings works.
+- On the Claude link, the Start button on the first screen is no longer covered by the sign-in message.
+
 ## v0.8 (23 December 2026)
 
 Special swings, 2v2 team golf, and a career with a life around it.

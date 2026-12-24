@@ -185,13 +185,15 @@ export function ear(s, h) {
 export const MOUTH = .0560, EYE = [.0632, .1085, .0335, .0186];
 const G = (x, y, z, a, b, c, s) => Math.exp(-((x - a) ** 2 + (y - b) ** 2 + (z - c) ** 2) / s / s);
 // How the face moves. Returns the shift of a point for each expression.
-export const MORPHS = ['open', 'smile', 'pucker', 'frown', 'smirk'];
+export const MORPHS = ['open', 'smile', 'pucker', 'frown', 'smirk', 'bite'];
 export function morph(k, x, y, z) {
   const a = abs(z), s = Math.sign(z) || 1, c = G(x, y, a, .082, .0555, .026, .018), ck = G(x, y, a, .066, .078, .040, .020);
   if (k === 'open') { const near = step(.042, .026, a) * step(.062, .075, x), w = mix(step(.082, .036, y), y < MOUTH ? 1 : 0, near) * step(-.03, .02, x) * step(-.03, .0, y) * (1 - .86 * Math.pow(Math.min(1, a / .0262), 2.6) * Math.exp(-(((y - MOUTH) / .012) ** 2)) * step(.050, .070, x)), A = .20 * w, dx = x + .005, dy = y - .085; return [dx * (Math.cos(A) - 1) + dy * Math.sin(A), -dx * Math.sin(A) + dy * (Math.cos(A) - 1), -z * .10 * c]; }
   if (k === 'smile') return [-.0045 * c + .003 * ck, .0088 * c + .0052 * ck + .0012 * G(x, y, a, .088, .061, 0, .014), s * (.0088 * c + .003 * ck)];
   if (k === 'pucker') { const w = G(x, y, z, .090, .0555, 0, .027); return [.010 * w, 0, -z * .52 * w]; }
   if (k === 'frown') return [-.0014 * c, -.0118 * c - .003 * ck, s * .003 * c];
+  // Top teeth over the lower lip: the upper lip lifts off them, the lower one rolls up and in underneath.
+  if (k === 'bite') { const m = step(.060, .074, x), w = y < MOUTH ? step(.026, .010, a) * step(.032, .047, y) * m : step(.030, .010, a) * step(.080, .062, y) * m; return y < MOUTH ? [-.0085 * w, .0068 * w, 0] : [.0006 * w, .0046 * w, 0]; }
   if (z < 0) return [0, 0, 0]; return [-.003 * c, .0105 * c + .005 * ck, .0075 * c + .002 * ck];
 }
 export const neck = (S, m) => ({ m: mesh((x, y, z) => smax(smax(cap(x, y, z, -.014, 1.40, 0, .000, 1.60, 0, .0560 * (1 + S.b * .10 + (S.mu || 0) * .12), .0535 * (1 + S.b * .10 + (S.mu || 0) * .12)), y - 1.60, .01), 1.40 - y, .004), [-.10, 1.38, -.09, .09, 1.62, .09], .009), mat: m, bones: ['chest', 'neck'] });

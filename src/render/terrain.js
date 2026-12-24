@@ -58,7 +58,7 @@ if(uSea>-900.){ float hs=vP.y-uSea; float bea=(1.-smoothstep(1.2,3.2,hs+n3*1.2))
 float sh=C.r*smoothstep(.12,.72,C.r+.55*(n3-.32)); 
 if(uGrid>.01){ float on=uGrid*edge(dG+4.,1.); vec3 nn=normalize(vN2); vec2 dn=nn.xz; float sl=length(dn); vec2 g=abs(fract(q)-.5); float ln=1.-smoothstep(.0,.008+px*.8,.5-max(g.x,g.y)); vec3 gc=mix(vec3(.35,.85,1.),mix(vec3(1.,.95,.35),vec3(1.,.28,.12),smoothstep(.025,.055,sl)),smoothstep(.006,.025,sl)); col=mix(col,gc,ln*.42*on);
  vec2 dir=dn/max(sl,1e-4); vec2 cell=floor(q)+.5; vec2 loc=q-cell; float al=dot(loc,dir), ac=dot(loc,vec2(-dir.y,dir.x)); float ph=fract(uTime*(.15+sl*14.)); float dotp=smoothstep(.05,.02,length(vec2(al-(ph-.5)*.9,ac))); col=mix(col,vec3(1.),dotp*on*smoothstep(.004,.012,sl)*sin(ph*3.1416)); }
-col=mix(col,vec3(.90,.90,.84),(1.-smoothstep(.0545,.0575,cupd))*step(.001,uCup)); col*=1.-.30*(1.-smoothstep(.055,.075,cupd))*step(.001,uCup);
+col=mix(col,vec3(.90,.90,.84),(1.-smoothstep(.0005,.0035,cupd-uCup))*step(.001,uCup)); col*=1.-.30*(1.-smoothstep(.001,.021,cupd-uCup))*step(.001,uCup);
 diffuseColor.rgb=col;
 gGrass=(1.-bk)*(1.-edge(dP,w+.05))*(1.-wood*(1.-rough*.8)); gLush=max(edge(dF+.2,.4),max(edge(dG+1.6,.3),edge(dT,.3)));
 // Mown grass leans one way: stripes look light when you look along the lean and dark against it.

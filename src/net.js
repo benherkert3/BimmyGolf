@@ -41,6 +41,7 @@ export class Game {
   constructor(link, code, idx, id) { this.link = link; this.code = code; this.idx = idx; this.id = id || newId(); this.fns = new Set(); this.known = new Map(); this.go = 0; this.round = 0; }
   async enter(me, host) { this.host = !!host; this.room = await this.link.join('g-' + this.code); this.me = me; this.off = this.room.on(() => this.changed(), () => this.lost?.()); this.beat = setInterval(() => this.changed(), 4000); this.awake = () => { if (!document.hidden) navigator.wakeLock?.request('screen').then(l => { this.left ? l.release() : this.lock = l; }).catch(() => { }); }; this.awake(); document.addEventListener('visibilitychange', this.awake); // a phone that sleeps drops out of the game
      await this.room.set({ v: 1, id: this.id, name: me.name, look: slim(me.look), level: me.level, host: this.host || null, t: Date.now(), rid: me.rid || null, lob: true }); return this; }
+  dress(look) { this.me.look = look; this.room.set({ look: slim(look) }); }
   open(cfg) { this.cfg = cfg; this.room.set({ cfg, go: null }); this.link.lobby.set({ open: { code: this.code, name: this.me.name, course: cfg.course, holes: cfg.holes } }); }
   begin(who, o = {}) { this.cfg = { ...this.cfg, ...o, who }; this.go = Date.now(); this.link.lobby.set({ open: null }); this.room.set({ cfg: this.cfg, go: this.go, lob: null }); }
   // Whoever is left takes over when the host has gone; if two end up hosting, the lower id keeps it.
