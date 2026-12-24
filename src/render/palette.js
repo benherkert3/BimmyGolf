@@ -4,7 +4,7 @@ export const GROUND = {
   northeast:{ rough: '#527233', deep: '#736f38', fair: '#66903f', green: '#76a350', tee: '#6b9543', sand: '#e2d3ab', waste: '#bfae7e', wood: '#48472a', far: '#4a6d2f' },
   coastal:  { rough: '#647d3c', deep: '#74803c', fair: '#6f9446', green: '#7da955', tee: '#709446', sand: '#ebe2cb', waste: '#d1c096', wood: '#5a5836', far: '#66803e' },
   florida:  { rough: '#4c7431', deep: '#577a2e', fair: '#61923f', green: '#70a551', tee: '#649542', sand: '#ede4cd', waste: '#d6c599', wood: '#5b5131', far: '#4a742f' },
-  pines:    { rough: '#4c7534', deep: '#846d3e', fair: '#5a8f3c', green: '#69a24c', tee: '#5d923f', sand: '#f4eee0', waste: '#d0b683', wood: '#86694a', far: '#477231' },
+  pines:    { rough: '#4c7534', deep: '#846d3e', fair: '#5a8f3c', green: '#69a24c', tee: '#5d923f', sand: '#f0e7d3', waste: '#d0b683', wood: '#86694a', far: '#477231' },
   redwood:  { rough: '#567537', deep: '#746e38', fair: '#689342', green: '#76a652', tee: '#6b9643', sand: '#e8debf', waste: '#c3ae7d', wood: '#53472c', far: '#4f7033' },
   fescue:   { rough: '#7f8347', deep: '#b09a56', fair: '#6f9645', green: '#7ba855', tee: '#709547', sand: '#e6d9b4', waste: '#c9b783', wood: '#5a5530', far: '#7d8045' },
   dunes:    { rough: '#75803f', deep: '#a5965a', fair: '#6b9446', green: '#79a656', tee: '#6d9447', sand: '#eee4cb', waste: '#dccba0', wood: '#5f5a38', far: '#76803f' },

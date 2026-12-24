@@ -2,6 +2,24 @@
 
 Each finished build that goes to the website and the shared Claude link gets an entry here.
 
+## v0.15 (24 December 2026, 2:10 pm ET)
+
+Smoother and better looking, on phones and computers.
+
+### Better
+- The next hole is ready before you walk to it, so the game no longer freezes between holes.
+- The game no longer stalls when the crowd starts to murmur.
+- A new sky, with real looking clouds for every kind of weather.
+- Phones get soft contact shadows, glow and richer colour, like computers.
+- Grass has blades and clearer mowing stripes, and sand shows its shape and rake lines.
+- Trees have fuller shapes, more kinds of green, and light through the leaves.
+- Suits look like cloth. Herk's grey suit stays grey outdoors.
+- Fans near you have rounded shoulders, sleeves and faces.
+- Golfers further away take less work to draw, and Bimmy and Herk are a smaller download.
+
+### Fixed
+- Some doors and windows on houses sparkled.
+
 ## v0.14 (24 December 2026, 7:40 am ET)
 
 New menus, and a dark mode.

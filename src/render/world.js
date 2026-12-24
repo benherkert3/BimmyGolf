@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { buildTerrain, courseMap, NEAR } from './terrain.js';
-import { buildSky, skyUniforms, buildWater } from './sky.js';
+import { Clouds, buildSky, skyUniforms, buildWater } from './sky.js';
 import { buildTrees, buildBuildings } from './trees.js';
 import { Golfer } from './golfer.js';
 import { buildFlora, buildBirds } from './flora.js'; import { buildCrowd, crowd } from './crowd.js'; import { buildTee } from './teebox.js';
@@ -12,7 +12,7 @@ import { buildNeonMesa } from './neon.js';
 import { buildNorthPole } from './town.js'; import { buildRange } from './range.js';
 import { noiseTexture, shared } from './noise.js';
 import { LIGHT, GROUND } from './palette.js';
-import { clamp, lerp, rng, smooth } from '../core/rng.js';
+import { clamp, lerp, rng, smooth } from '../core/rng.js'; import { all } from '../core/steps.js';
 const D = Math.PI / 180, V = (x, y, z) => new THREE.Vector3(x, y, z);
 // White cover with dimples, an alignment line and a small green mark, so you can see it roll.
 function ballTex() {
@@ -23,14 +23,14 @@ function ballTex() {
 export class World {
   constructor(canvas) {
     const coarse = matchMedia('(pointer: coarse)').matches; this.quality = coarse ? 1 : 2;
-    this.r = new THREE.WebGLRenderer({ canvas, antialias: coarse, powerPreference: 'high-performance' }); this.r.debug.checkShaderErrors = !!import.meta.env?.DEV; /* asking for errors makes the game wait */ Golfer.first = async g => { await Promise.race([this.begun, new Promise(ok => setTimeout(ok, 5000))]); await this.build(g.g, 6000); }; this.r.toneMapping = THREE.NeutralToneMapping; this.r.toneMappingExposure = 1.02; this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFShadowMap; if (this.quality > 1) this.post = new Post(this.r); this.mirror = new Mirror(this.r); this.mirror.every = this.quality > 1 ? 1 : 2; this.pmrem = new THREE.PMREMGenerator(this.r);
+    this.r = new THREE.WebGLRenderer({ canvas, antialias: coarse, powerPreference: 'high-performance' }); this.r.debug.checkShaderErrors = !!import.meta.env?.DEV; /* asking for errors makes the game wait */ Golfer.first = async g => { await Promise.race([this.begun, new Promise(ok => setTimeout(ok, 5000))]); await this.build(g.g, 6000); }; this.r.toneMapping = THREE.NeutralToneMapping; this.r.toneMappingExposure = 1.02; this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFShadowMap; this.post = new Post(this.r, this.quality < 2); this.mirror = new Mirror(this.r); this.mirror.every = this.quality > 1 ? 1 : 2; this.pmrem = new THREE.PMREMGenerator(this.r);
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(50, 1, .12, 9000); this.cam.layers.enable(NEAR); shared.uNoise.value = noiseTexture();
     this.hemi = new THREE.HemisphereLight(); this.sun = new THREE.DirectionalLight(); this.sun.castShadow = true; this.sun.shadow.mapSize.setScalar(this.quality > 1 ? 2048 : 1024); this.sun.shadow.radius = 2.2; const s = this.sun.shadow.camera; s.left = s.bottom = -5; s.right = s.top = 5; s.near = 1; s.far = 60; this.sun.shadow.bias = -.0006; this.sun.shadow.normalBias = .02; this.scene.add(this.hemi, this.sun, this.sun.target);
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(.02135, 20, 14), new THREE.MeshStandardMaterial({ map: ballTex(), color: '#ffffff', roughness: .35, emissive: '#ffffff', emissiveIntensity: .12 })); this.ball.castShadow = true;
     this.golfer = new Golfer(null, { wait: true, fine: this.quality > 1 }); this.golfer.g.visible = false; this.cast = []; this.scene.add(this.ball, this.golfer.g); this.makeFlag(); this.makeTrail(); this.makeAim(); this.makeGrass(); this.makeRain(); this.makeSnow(); this.fx = new Fx(this.scene, this.quality);
     this.dpr = Math.min(devicePixelRatio || 1, coarse ? 1.75 : 2); this.camPos = V(0, 3, 6); this.look = V(0, 0, -50); this.frames = []; this.resize(); addEventListener('resize', () => this.resize());
     // Phones can take the graphics away while another app is open. Nearly everything comes back by itself; the baked light does not.
-    canvas.addEventListener('webglcontextlost', () => { this.lost = true; }); canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.pmrem.dispose(); this.pmrem = new THREE.PMREMGenerator(this.r); this.env = null; this.light?.(); this.resize(); });
+    canvas.addEventListener('webglcontextlost', () => { this.lost = true; }); canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.pmrem.dispose(); this.pmrem = new THREE.PMREMGenerator(this.r); if (this.next?.L) this.next.L.env = null; this.light?.(true); this.resize(); });
   }
   resize() { const w = innerWidth, h = innerHeight; this.snowU.uH.value = h * this.dpr / 2; this.r.setPixelRatio(this.dpr); this.r.setSize(w, h, false); this.post?.size(Math.round(w * this.dpr), Math.round(h * this.dpr)); this.mirror.size(w * this.dpr, h * this.dpr, this.quality > 1 ? .6 : .4); this.cam.aspect = w / h; this.cam.fov = w < h ? 58 : 44; this.lens(this.playing, Math.min(this.more || 0, h * .2)); this.onSize?.(); }
   // On a phone held sideways the club panel would cover the ball, so the picture moves up by the height of the panel. more: further up still, when the panel is tall.
@@ -38,11 +38,13 @@ export class World {
   // If the device cannot keep up, give up one thing at a time. Whatever does not help is put back: a phone in low power mode is
   // held at 30 frames a second however little there is to draw, and should not lose its picture for nothing.
   tune(dt) {
-    if (dt > .25) return; this.frames.push(dt); if (this.frames.length < 90) return; const avg = this.frames.reduce((a, b) => a + b) / 90; this.frames.length = 0; if (this.settled) return;
+    if (dt > .25 || this.swap) return; if (this.next && !this.next.ready && !this.next.bad) { this.frames.length = 0; return; } /* building the next hole: not a fair moment */ this.frames.push(dt); if (this.frames.length < 90) return; const avg = this.frames.reduce((a, b) => a + b) / 90; this.frames.length = 0; if (this.settled) return;
     if (this.tried) { const { undo, was } = this.tried; this.tried = null; if (avg > was * .94) { undo(); this.no = (this.no || 0) + 1; } else this.no = 0; if (this.no > 1) this.settled = true; return; }
     if (avg <= 1 / 38) return; const res = k => { const d = this.dpr; this.dpr = Math.max(.8, d * k); this.resize(); return () => { this.dpr = d; this.resize(); }; };
-    const steps = [() => { if (this.post?.ao) { this.post.ao = false; return () => { if (this.post) this.post.ao = true; }; } }, () => this.dpr > 1.2 && res(.82), () => { if (this.mirror.every < 3) { this.mirror.every = 3; return () => { this.mirror.every = this.quality > 1 ? 1 : 2; }; } }, () => this.dpr > .81 && res(.8), () => { if (this.mirror.on) { this.mirror.on = false; return () => { this.mirror.on = true; }; } }, () => { const p = this.post; if (p) { this.post = null; return () => { this.post = p; }; } }];
-    for (this.st ??= 0; this.st < steps.length; this.st++) { const undo = steps[this.st](); if (undo) { this.tried = { undo, was: avg }; if (this.st !== 1 && this.st !== 3 || this.dpr <= .81) this.st++; return; } } this.settled = true;
+    // The programs that draw straight to the screen are made first, so that nothing freezes when the finishing pass goes.
+    const bare = () => { const p = this.post; if (!p) return; this.swap = true; this.build(this.scene, 6000, true).then(() => { this.post = null; this.swap = false; this.frames.length = 0; }); return () => { this.post = p; this.resize(); }; };
+    const steps = [() => { if (this.post?.ao) { this.post.ao = false; return () => { if (this.post) this.post.ao = true; }; } }, () => this.quality < 2 && bare(), () => this.dpr > 1.2 && res(.82), () => { if (this.mirror.every < 3) { this.mirror.every = 3; return () => { this.mirror.every = this.quality > 1 ? 1 : 2; }; } }, () => this.dpr > .81 && res(.8), () => { if (this.mirror.on) { this.mirror.on = false; return () => { this.mirror.on = true; }; } }, bare];
+    for (this.st ??= 0; this.st < steps.length; this.st++) { const undo = steps[this.st](); if (undo) { this.tried = { undo, was: avg }; if (this.st !== 2 && this.st !== 4 || this.dpr <= .81) this.st++; return; } } this.settled = true;
   }
   makeFlag() {
     const g = this.flag = new THREE.Group(), pole = new THREE.Mesh(new THREE.CylinderGeometry(.011, .011, 2.15, 8).translate(0, 1.07, 0), new THREE.MeshLambertMaterial({ color: '#f3f1e4' })); pole.castShadow = true;
@@ -104,11 +106,40 @@ export class World {
   swap(g) { if (this.golfer === g) return; this.golfer.g.visible = false; this.golfer = g; }
   leave(g) { this.scene.remove(g.g); this.cast = this.cast.filter(q => q !== g); g.dispose(); }
   put(g, x, z, face) { const f = this.f, y = f.height(x, z), c = Math.cos(face), n = Math.sin(face); g.g.position.set(x, y, z); g.g.rotation.y = face; g.g.visible = true; g.under = (a, b) => { const k = g.fit.scale.x; return (f.height(x + (c * a + n * b) * k, z + (c * b - n * a) * k) - y) / k; }; }
+  // Everything that stands on a hole, built in small steps. Nothing in the game changes until load() moves in.
+  *raise(f, tod, fans, big) {
+    if (f.work) yield* f.work; const l = LIGHT[tod], a = l.az * D - f.heading, e = l.el * D, sun = V(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)), q = this.quality, id = f.course.id, u = skyUniforms(l, sun, f), g = new THREE.Group(), L = { f, tod, l, sun, u, g, water: null, fans: null, fest: null }, put = o => { if (o) g.add(o); return o; }; yield; if (l.cloud) u.uSky.value = yield* (this.clouds ??= new Clouds(this.r)).paint(l, id, q > 1);
+    if (f.mini) { L.terrain = put(yield* buildMini(f, u, l, q)); put(buildSky(u)); return L; }
+    L.terrain = put(yield* buildTerrain(f, l, sun)); put(buildSky(u)); yield; put(id === 'range' ? yield* buildBuildings(f) : buildTee(f)); yield; L.water = put(buildWater(f, u, this.mirror.u)); yield; put(yield* buildTrees(f, q)); yield; put(yield* buildFlora(f, q)); yield; if (!l.stars && tod !== 'rain' && tod !== 'fog') put(buildBirds(f, q));
+    if (id === 'northpole') L.fest = put(yield* buildNorthPole(f, q)); else if (id === 'neonmesa') L.fest = put(yield* buildNeonMesa(f, q)); else if (id === 'range') L.fest = put(yield* buildRange(f, q)); else put(yield* buildBuildings(f));
+    yield; L.fans = put(yield* buildCrowd(f, fans, big, q)); return L;
+  }
+  raze(L) { L.env?.dispose(); L.g.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); if (o.material && !o.material.userData.keep) o.material.dispose(); }); if (L.water) { for (const k of ['tA', 'tB', 'tC']) L.terrain.userData.u[k].value.dispose(); L.water.userData.tex.dispose(); } else L.terrain.userData.junk(); }
+  // The hole after this one is built while this one is played, a few milliseconds a frame: first its shapes, then its graphics programs,
+  // then everything goes to the graphics chip. When its turn comes it is simply there.
+  soon(f, tod = 'midday', fans = 0, big = false) { this.forget(); return this.next = { f, tod, fans, big, work: this.raise(f, tod, fans, big) }; }
+  forget() { const n = this.next; this.next = null; if (n?.L) this.raze(n.L); }
+  tend(ms) {
+    const n = this.next; if (!n || n.ready || n.bad) return; const t = performance.now(); try {
+      if (!n.L) { let q; do q = n.work.next(); while (!q.done && q.value !== 'frame' && performance.now() - t < ms); if (q.done) n.L = q.value; return; }
+      if (!n.sent) { if (n.sent === undefined) { n.sent = 0; const town = n.L.fest?.userData.town, all = [n.L.g, ...(town && !town.parent ? [town] : [])]; /* a town nobody has seen yet goes along */ Promise.all(all.map(o => this.build(o, 6000))).then(() => { n.sent = []; for (const o of all) o.traverse(m => { if (m.isMesh && m.geometry) n.sent.push(m); }); }); } return; }
+      if (n.sent.length) return this.early(n.sent, ms); n.L.env = this.dome(n.L); n.ready = true; this.begin();
+    } catch (e) { console.warn(e); n.bad = true; if (!n.L) this.next = null; }
+  }
+  // Behind a loading screen there is more time for it.
+  async finish(n, ms = 12) { let seen = true; while (this.next === n && !n.ready && !n.bad) { this.tend(seen ? ms : 80); /* in a hidden tab nobody sees a stall */ await new Promise(ok => { const t = setTimeout(() => { seen = false; ok(); }, 60); requestAnimationFrame(() => { clearTimeout(t); seen = true; ok(); }); }); } }
+  // The light that comes from the sky and the ground, for everything shiny.
+  dome(L) {
+    const M = this.domeM ??= (() => { const s = new THREE.Scene(), sky = buildSky(Object.fromEntries(Object.entries(L.u).map(([k, v]) => [k, { value: v.value }]))), ground = new THREE.Mesh(new THREE.SphereGeometry(9, 16, 8, 0, 6.3, 1.62, 1.6), new THREE.MeshBasicMaterial({ side: THREE.BackSide })); s.add(sky, ground); return { s, sky, ground }; })();
+    for (const k in L.u) M.sky.material.uniforms[k].value = L.u[k].value; M.ground.material.color.set(GROUND[L.f.course.biome].rough).multiplyScalar(.8); return this.pmrem.fromScene(M.s, .03);
+  }
   load(f, tod = 'midday', wind = { x: 0, z: 0 }, fans = 0, big = false) {
-    if (this.level) { this.scene.remove(this.level); this.level.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); if (o.material && !o.material.userData.keep) o.material.dispose(); }); if (this.water) { for (const k of ['tA', 'tB', 'tC']) this.terrain.userData.u[k].value.dispose(); this.water.userData.tex.dispose(); } else this.terrain.userData.junk(); }
-    this.fest = null; this.f = f; this.fresh = 1; this.tod = tod; this.wet = this.rain.visible = tod === 'rain'; this.snow.visible = tod === 'snow'; this.rainU.uW.value.set(wind.x * .5, wind.z * .5); const l = LIGHT[tod], a = l.az * D - f.heading, e = l.el * D, sun = this.sunDir = V(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
-    this.hemi.color.set(l.sky); this.hemi.groundColor.set(l.gnd); this.hemi.intensity = l.hi; this.sun.color.set(l.sun); this.sun.intensity = l.si; this.scene.fog = new THREE.FogExp2(new THREE.Color(l.hor), l.fog);
-    const u = skyUniforms(l, sun, f), g = this.level = new THREE.Group(); { const s = this.sun.shadow.camera, k = f.mini ? 7 : 5; s.left = s.bottom = -k; s.right = s.top = k; s.updateProjectionMatrix(); } if (f.mini) { this.water = this.fans = null; g.add(this.terrain = buildMini(f, u, l, this.quality), buildSky(u)); this.scene.add(g); this.gu.tC.value = this.clear1 ??= new THREE.DataTexture(new Uint8Array(4), 1, 1); this.clear1.needsUpdate = true; } else { this.terrain = buildTerrain(f, l, sun); g.add(this.terrain, buildSky(u), f.course.id === 'range' ? buildBuildings(f) : buildTee(f), this.water = buildWater(f, u, this.mirror.u), buildTrees(f, this.quality), buildFlora(f, this.quality), ...(l.stars || tod === 'rain' || tod === 'fog' ? [] : [buildBirds(f, this.quality)]), f.course.id === 'northpole' ? this.fest = buildNorthPole(f, this.quality) : f.course.id === 'neonmesa' ? this.fest = buildNeonMesa(f, this.quality) : f.course.id === 'range' ? this.fest = buildRange(f, this.quality) : buildBuildings(f), this.fans = buildCrowd(f, fans, big, this.quality)); this.scene.add(g); { const u = this.terrain.userData.u; this.gu.tC.value = u.tC.value; this.gu.uRect.value.copy(u.uRect.value); this.gu.uTex.value.copy(u.uTex.value); } } this.light = () => { this.env?.dispose(); const es = new THREE.Scene(), ground = new THREE.Mesh(new THREE.SphereGeometry(9, 16, 8, 0, 6.3, 1.62, 1.6), new THREE.MeshBasicMaterial({ color: new THREE.Color(GROUND[f.course.biome].rough).multiplyScalar(.8), side: THREE.BackSide })); es.add(buildSky(u), ground); this.env = this.pmrem.fromScene(es, .03); es.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); this.scene.environment = this.env.texture; this.scene.environmentIntensity = .55; }; this.light();
+    let n = this.next; if (n && (n.f !== f || n.bad || n.tod !== tod || n.fans !== fans || n.big !== big)) { this.forget(); n = null; } this.next = null; const L = n ? n.L || all(n.work) : all(this.raise(f, tod, fans, big)), { l, sun, u } = L, was = this.now; this.now = L; // a hole that is only half done is finished here
+    this.f = f; this.fresh = 1; this.tod = tod; this.sunDir = sun; this.wet = this.rain.visible = tod === 'rain'; this.snow.visible = tod === 'snow'; this.rainU.uW.value.set(wind.x * .5, wind.z * .5);
+    this.hemi.color.set(l.sky); this.hemi.groundColor.set(l.gnd); this.hemi.intensity = l.hi; this.sun.color.set(l.sun); this.sun.intensity = l.si; this.scene.fog = new THREE.FogExp2(new THREE.Color(l.hor), l.fog); { const s = this.sun.shadow.camera, k = f.mini ? 7 : 5; s.left = s.bottom = -k; s.right = s.top = k; s.updateProjectionMatrix(); }
+    if (was) this.scene.remove(was.g); this.level = L.g; this.terrain = L.terrain; this.water = L.water; this.fans = L.fans; this.fest = L.fest; L.fest?.userData.enter?.(); this.scene.add(L.g); if (was) this.raze(was); crowd.enter(f); // the old hole goes last, so what both use stays in memory
+    if (f.mini) { this.gu.tC.value = this.clear1 ??= new THREE.DataTexture(new Uint8Array(4), 1, 1); this.clear1.needsUpdate = true; } else { const u = L.terrain.userData.u; this.gu.tC.value = u.tC.value; this.gu.uRect.value.copy(u.uRect.value); this.gu.uTex.value.copy(u.uTex.value); }
+    this.light = again => { if (again) { L.env = null; if (l.cloud) { this.clouds.lost(); L.u.uSky.value = all(this.clouds.paint(l, f.course.id, this.quality > 1)); } } this.env = L.env ??= this.dome(L); this.scene.environment = this.env.texture; this.scene.environmentIntensity = .55; }; this.light();
     this.focus = null; this.fx.field(f, l); this.flag.position.set(f.pin.x, f.pin.y, f.pin.z); this.cloth.rotation.y = Math.atan2(-wind.z, wind.x || 1e-3); this.grid(0); this.setAim(null); this.setLine(null); this.trailClear();
   }
   // The range has many holes: this is the one being played now.
@@ -143,23 +174,23 @@ export class World {
   // Graphics programs for a new course or golfer are built side by side in the background, and nothing is drawn until they are done.
   // Built one at a time as each thing is first drawn, they froze the whole game for seconds on a phone, buttons and all.
   fresh = 3; /* nothing to draw before the first course */ begun = new Promise(r => this.begin = r);
-  build(o, ms) {
-    const r = this.r, t = r.getRenderTarget(), all = o.traverse; let p; try { r.setRenderTarget(this.post ? this.post.main : null); if (o === this.scene) o.traverse = o.traverseVisible; p = r.compileAsync(o, this.cam, o === this.scene ? null : this.scene); } catch (e) { console.warn(e); } finally { if (o === this.scene) delete o.traverse; else o.traverse = all; r.setRenderTarget(t); }
+  build(o, ms, bare) {
+    const r = this.r, t = r.getRenderTarget(), all = o.traverse; let p; try { r.setRenderTarget(this.post && !bare ? this.post.main : null); if (o === this.scene) o.traverse = o.traverseVisible; p = r.compileAsync(o, this.cam, o === this.scene ? null : this.scene); } catch (e) { console.warn(e); } finally { if (o === this.scene) delete o.traverse; else o.traverse = all; r.setRenderTarget(t); }
     return Promise.race([Promise.resolve(p).catch(() => { }), new Promise(ok => setTimeout(ok, ms))]);
   }
   // Get something ready before it is first seen: its shapes and graphics programs go to the graphics chip a piece at a time, a few
   // milliseconds a frame, by drawing each piece into a tiny picture nobody sees. All at once it would freeze the game.
   prepare(o) { o.traverse(m => { if (m.isMesh && m.geometry && !this.ahead.some(q => q.material === m.material && q.geometry === m.geometry)) this.ahead.push(m); }); }
   ahead = [];
-  early() {
+  early(list = this.ahead, ms = 4) {
     const r = this.r, t0 = performance.now(), T = this.tiny ??= new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType }), c = this.tinyCam ??= new THREE.PerspectiveCamera(), was = r.getRenderTarget(), auto = r.shadowMap.autoUpdate, sky = this.scene.background; c.layers.set(9); for (const l of this.scene.children) if (l.isLight) l.layers.enable(9);
-    T.isXRRenderTarget = !this.post; T.texture.colorSpace = this.post ? THREE.NoColorSpace : THREE.SRGBColorSpace; r.shadowMap.autoUpdate = false; this.scene.background = null; try { do { const m = this.ahead.shift(), q = m.clone(false); q.layers.set(9); q.frustumCulled = false; q.visible = true; this.scene.add(q); try { r.setRenderTarget(T); r.render(this.scene, c); } finally { this.scene.remove(q); } } while (this.ahead.length && performance.now() - t0 < 4); } catch (e) { console.warn(e); this.ahead.length = 0; } finally { this.scene.background = sky; r.shadowMap.autoUpdate = auto; r.setRenderTarget(was); }
+    T.isXRRenderTarget = !this.post; T.texture.colorSpace = this.post ? THREE.NoColorSpace : THREE.SRGBColorSpace; r.shadowMap.autoUpdate = false; this.scene.background = null; try { do { const m = list.shift(); let q; if (m.isInstancedMesh) { q = new THREE.InstancedMesh(m.geometry, m.material, 0); q.instanceMatrix = m.instanceMatrix; q.instanceColor = m.instanceColor; q.count = 1; } else q = m.clone(false); q.layers.set(9); q.frustumCulled = false; q.visible = true; this.scene.add(q); try { r.setRenderTarget(T); r.render(this.scene, c); } finally { this.scene.remove(q); } } while (list.length && performance.now() - t0 < ms); } catch (e) { console.warn(e); list.length = 0; } finally { this.scene.background = sky; r.shadowMap.autoUpdate = auto; r.setRenderTarget(was); }
   }
   snap() { this.camPos.copy(this.wp); this.look.copy(this.wl); }
   behind(b, aim, dist = 4.6, h = 1.75, ahead = 40, side = .55) { const fx = Math.sin(aim), fz = -Math.cos(aim), y = this.f.height(b.x, b.z); for (let k = 0; k < 2 && this.f.height(b.x - fx * dist - fz * side, b.z - fz * dist + fx * side) > y + h * .2 + .25; k++) dist *= .86; /* a bank right behind: stand closer, not higher */ const px = b.x - fx * dist + -fz * side, pz = b.z - fz * dist + fx * side, tx = b.x + fx * ahead, tz = b.z + fz * ahead, gy = this.f.height(tx, tz); return [V(px, Math.max(this.f.height(px, pz) + h * .8, y + h), pz), V(tx, lerp(y, gy, .6) - (ahead > 20 ? .7 : 0), tz)]; }
   update(dt, t) {
     if (this.lost) return;
-    shared.uTime.value = t; shared.uBall.value.set(this.ball.position.x, this.ball.position.z); this.fest?.userData.tick(t); crowd.tick(dt, this.ball.position); if (this.wp) { const k = 1 - Math.exp(-this.wk * dt); this.camPos.lerp(this.wp, k); this.look.lerp(this.wl, k); }
+    shared.uTime.value = t; shared.uBall.value.set(this.ball.position.x, this.ball.position.z); this.fest?.userData.tick(t); crowd.tick(dt, this.ball.position); crowd.near(this.fans, this.camPos); if (this.wp) { const k = 1 - Math.exp(-this.wk * dt); this.camPos.lerp(this.wp, k); this.look.lerp(this.wl, k); }
     if (this.f) { const c = this.camPos, g = Math.max(this.f.inBounds(c.x, c.z) ? this.f.height(c.x, c.z) : -1e9, this.f.sea ?? -1e9) + .35; if (c.y < g) c.y = g; }
     this.cam.position.copy(this.camPos); this.cam.lookAt(this.look); if (this.jolt > 0) { this.jolt -= dt; const j = Math.max(0, this.jolt) ** 1.5; this.cam.rotation.z += Math.sin(t * 61) * .05 * j; this.cam.rotation.x += Math.sin(t * 47) * .03 * j; } if (this.snow.visible) this.rainU.uC.value.copy(this.camPos); if (this.wet) { this.rainU.uC.value.copy(this.camPos); this.drip(dt); } { const near = clamp(Math.min(this.nearHint ?? 1e9, this.cam.position.distanceTo(this.ball.position)) * .12, .2, 1.4); if (Math.abs(near - this.cam.near) > .02) { this.cam.near = near; this.cam.updateProjectionMatrix(); } }
     const d = this.cam.position.distanceTo(this.ball.position), px = .02135 / (d * Math.tan(this.cam.fov * D / 2)) * innerHeight / 2; this.ball.scale.setScalar(Math.max(1, 3 / px));
@@ -169,7 +200,7 @@ export class World {
     this.mirror.direct = !this.post; this.mirror.render(this.scene, this.cam, this.water?.userData.planes, [this.water, this.grass, this.rain, ...(this.quality > 1 ? [] : [this.fans, this.focus ? null : this.golfer.g]), this.trail, this.aim, this.line, ...this.fx.objs].filter(Boolean));
     { const h = this.hz = (this.hz || 0) + ((this.hzTo || 0) - (this.hz || 0)) * (1 - Math.exp(-dt * 1.8)); if (this.post) { const u = this.post.mOut.uniforms; u.uH.value = h < .004 ? 0 : h; u.uW.value = this.still?.matches ? 0 : t; } }
     if (this.fresh) { if (this.fresh === 1) { this.fresh = 2; const f = this.f; this.build(this.scene, 6000).then(() => { if (this.f === f) this.fresh = 0; }); this.begin(); } return; }
-    if (this.ahead.length && !this.tense?.()) this.early();
+    if (!this.tense?.()) this.ahead.length ? this.early() : this.tend(3);
     if (this.post) this.post.render(this.scene, this.cam); else this.r.render(this.scene, this.cam);
   }
   project(p) { const v = V(p.x, p.y, p.z).project(this.cam); return { x: (v.x * .5 + .5) * innerWidth, y: (-v.y * .5 + .5) * innerHeight, ok: v.z < 1 }; }

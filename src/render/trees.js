@@ -3,7 +3,7 @@ import { SPEC } from '../core/field.js';
 import { demAt } from '../core/field.js';
 import { rng, clamp } from '../core/rng.js';
 import { shared } from './noise.js';
-import { courseMap } from './terrain.js';
+import { courseMap } from './terrain.js'; import { all } from '../core/steps.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 const LOOK = {
   oak: { leaf: 'broad', col: ['#496230', '#586f36'], bark: '#5c5044', cards: 96 }, maple: { leaf: 'broad', col: ['#526b33', '#66793c'], bark: '#64564a', cards: 84 },
@@ -26,7 +26,9 @@ function leafTexture(kind) {
 }
 // Unit tree: height 1, made of a trunk and leaf cards with rounded lighting.
 function foliage(k, cards) {
-  const s = SPEC[k], r = rng(k + cards), P = [], N = [], U = [], C = [], I = []; const v = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), q = new THREE.Quaternion(), mid = s.base + (1 - s.base) * .45;
+  const s = SPEC[k], r = rng(k + cards), P = [], N = [], U = [], C = [], I = []; const v = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), q = new THREE.Quaternion(), mid = s.base + (1 - s.base) * .45, X2 = new THREE.Vector3();
+  // A crown is a handful of rounded clumps, each lit on its own side, with darker gaps between them.
+  const lr = rng(k + 'clump'), broad = LOOK[k].leaf === 'broad' && s.base > 0, clumps = broad ? Array.from({ length: 9 }, (_, j) => { const e = 1 - 2 * (j + .5) / 9, w = Math.sqrt(1 - e * e), a = j * 2.39996 + lr() * .8, d = s.r * (.40 + .20 * lr()); return [Math.cos(a) * w * d, s.base + (1 - s.base) * (.50 - e * .30 * (k === 'cypress' ? .7 : 1)), Math.sin(a) * w * d, .8 + .4 * lr()]; }) : null, B = new THREE.Vector3();
   const conic = k === 'fir', flat = k === 'cypress', low = s.base === 0, boost = Math.sqrt(LOOK[k].cards / cards);
   for (let i = 0; i < cards; i++) {
     const t = (i + .5) / cards, a = i * 2.39996 + r() * .5; let y, rad, size;
@@ -34,14 +36,14 @@ function foliage(k, cards) {
     else if (conic) { y = s.base + (1 - s.base) * (t * .95); rad = s.r * (1 - t) * .62; size = s.r * (1.75 - t * 1.0); }
     else if (k === 'pine') { const tier = i % 7, ty = [.06, .2, .34, .5, .64, .8, .93][tier]; y = s.base + (1 - s.base) * (ty + r.range(-.04, .04)); rad = s.r * (.95 - ty * .62) * (.35 + .65 * r()); size = s.r * (1.05 - ty * .35) * (.8 + .4 * r()); }
     else { const e = 1 - 2 * t, w = Math.sqrt(1 - e * e); y = s.base + (1 - s.base) * (.5 - e * .36 * (flat ? .8 : 1)); rad = s.r * w * .74 * (.4 + .6 * r()); size = s.r * (low ? 1.2 : flat ? .85 : .9) * (.6 + .65 * r()); }
-    size *= boost; c.set(Math.cos(a) * rad, y, Math.sin(a) * rad);
+    size *= boost; c.set(Math.cos(a) * rad, y, Math.sin(a) * rad); const L = clumps?.[i % 9]; if (L) { const e = 1 - 2 * r(), w = Math.sqrt(1 - e * e), h = r() * 6.283, d = s.r * .40 * L[3] * Math.pow(r(), .45); B.set(L[0], L[1], L[2]); c.set(L[0] + Math.cos(h) * w * d, L[1] + e * d * Math.min(1, (1 - s.base) / s.r * .55), L[2] + Math.sin(h) * w * d); size *= .92; }
     if (k === 'palm') { const dr = r.range(-.45, .35); X.set(Math.cos(a) * Math.cos(dr), Math.sin(dr), Math.sin(a) * Math.cos(dr)); Y.set(-Math.sin(a), 0, Math.cos(a)); c.addScaledVector(X, size * .5); Y.multiplyScalar(.45); }
     else { q.setFromEuler(new THREE.Euler(conic ? r.range(.9, 1.35) : r.range(-.5, .5), r() * 6.28, r.range(-.4, .4))); X.set(1, 0, 0).applyQuaternion(q); Y.set(0, flat ? .62 : 1, 0).applyQuaternion(q); if (conic) { const ry = a; X.set(-Math.sin(ry), 0, Math.cos(ry)); Y.set(Math.cos(ry) * .9, -.42, Math.sin(ry) * .9).multiplyScalar(1.15); } }
-    const b = P.length / 3, br = r.range(.78, 1.2); if (k === 'pine') Y.multiplyScalar(.55);
+    const b = P.length / 3, br = r.range(.78, 1.2), warm = r.range(-1, 1); if (k === 'pine') Y.multiplyScalar(.55);
     for (const [ux, uy] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
       v.copy(c).addScaledVector(X, (ux - .5) * size).addScaledVector(Y, (uy - .5) * size); P.push(v.x, v.y, v.z); U.push(ux, uy);
-      n.set(v.x / s.r, (v.y - mid) / (1 - s.base) * 1.7 + .25, v.z / s.r).normalize(); N.push(n.x, n.y, n.z);
-      const depth = clamp(Math.hypot(v.x, v.z) / s.r), hgt = clamp((v.y - s.base) / (1 - s.base)), ao = .34 + .40 * depth * depth + .42 * hgt; C.push(ao * br, ao * br, ao * br);
+      n.set(v.x / s.r, (v.y - mid) / (1 - s.base) * 1.7 + .25, v.z / s.r).normalize(); let deep = 1; if (L) { const ox = v.x - B.x, oy = v.y - B.y + .02, oz = v.z - B.z, ol = Math.hypot(ox, oy, oz) || 1, rr = s.r * .52 * L[3]; n.multiplyScalar(.45).add(X2.set(ox / ol, oy / ol + .15, oz / ol).multiplyScalar(.75)).normalize(); deep = .66 + .42 * clamp(ol / rr) + .22 * clamp(oy / rr, -1, 1); } N.push(n.x, n.y, n.z);
+      const depth = clamp(Math.hypot(v.x, v.z) / s.r), hgt = clamp((v.y - s.base) / (1 - s.base)), ao = .34 + .40 * depth * depth + .42 * hgt, q = ao * br * deep; C.push(q * (1 + .10 * warm), q * (1 + .02 * warm), q * (1 - .16 * warm));
     }
     I.push(b, b + 1, b + 2, b, b + 2, b + 3);
   }
@@ -65,7 +67,7 @@ function leafMat(kind) {
     s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vec3 ip=instanceMatrix[3].xyz; float sw=sin(uTime*1.3+ip.x*.13+ip.z*.17)+.5*sin(uTime*2.9+ip.x*.4+position.y*6.); transformed.x+=sw*.006*position.y*position.y; transformed.z+=sw*.004*position.y;`);
     // Light the leaf cloud as a rounded volume with a little light passing through.
-    s.fragmentShader = s.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n{ float nz=vViewPosition.z; if(nz<5.5&&fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))>smoothstep(2.2,5.5,nz)) discard; }').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ vec3 V=normalize(vViewPosition); vec3 L=directionalLights[0].direction; float thru=pow(max(dot(-V,L),0.),4.)*.65+.10; reflectedLight.directDiffuse+=directionalLights[0].color*diffuseColor.rgb*vec3(1.15,1.25,.45)*thru*.32; }'); };
+    s.fragmentShader = s.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n{ float nz=vViewPosition.z; if(nz<5.5&&fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))>smoothstep(2.2,5.5,nz)) discard; }').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ vec3 V=normalize(vViewPosition); vec3 L=directionalLights[0].direction; float back=max(dot(-V,L),0.), thru=pow(back,3.)*.85+back*.22+.16; float rim=1.-abs(dot(normal,V)); reflectedLight.directDiffuse+=directionalLights[0].color*diffuseColor.rgb*vec3(1.25,1.28,.38)*thru*(.30+.22*rim); }'); };
   return m;
 }
 function barkMat(color) {
@@ -75,35 +77,36 @@ function barkMat(color) {
   return m;
 }
 function ribMat() { const m = new THREE.MeshLambertMaterial({ color: '#ffffff' }); m.onBeforeCompile = s => { s.vertexShader = 'varying vec3 vN2; varying float vH;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvN2=normal; vH=position.y;'); s.fragmentShader = 'varying vec3 vN2; varying float vH;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nfloat rib=sin(atan(vN2.z,vN2.x)*13.); diffuseColor.rgb*=.86+.22*rib*step(abs(vN2.y),.8); diffuseColor.rgb*=mix(.62,1.,smoothstep(0.,.18,vH));'); }; return m; }
-export function instances(list, cards, snow = 0) { // list: {x,y,z,k,h,r,rot,tint}
+export const instances = (list, cards, snow) => all(planting(list, cards, snow));
+function* planting(list, cards, snow = 0) { // list: {x,y,z,k,h,r,rot,tint}
   const g = new THREE.Group(), by = {}; for (const t of list) (by[t.k] ??= []).push(t);
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), V = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color(), c2 = new THREE.Color();
-  for (const [k, l] of Object.entries(by)) {
+  for (const [k, l] of Object.entries(by)) { yield;
     if (k === 'saguaro') { const a = new THREE.InstancedMesh(memo(geoCache, k + (cards ? 'f' : ''), () => saguaro(!!cards)), memo(matCache, 'saguaro', () => ribMat()), l.length); l.forEach((t, i) => { Q.setFromAxisAngle(up, t.rot); S.set(t.h, t.h, t.h); M.compose(V.set(t.x, t.y, t.z), Q, S); a.setMatrixAt(i, M); a.setColorAt(i, col.set(LOOK[k].col[0]).lerp(c2.set(LOOK[k].col[1]), t.tint)); }); a.computeBoundingSphere(); g.add(a); continue; }
     const L = LOOK[k], n = cards ? Math.min(cards, L.cards) : L.cards, a = new THREE.InstancedMesh(memo(geoCache, k + n, () => foliage(k, n)), memo(matCache, L.leaf, () => leafMat(L.leaf)), l.length);
     const b = SPEC[k].base > .05 ? new THREE.InstancedMesh(memo(geoCache, k + (cards ? 'f' : 't'), () => cards ? new THREE.CylinderGeometry(.007, .018, .9, 4, 1, true).translate(0, .45, 0) : trunk(k)), memo(matCache, k + 't', () => barkMat(L.bark)), l.length) : null;
-    l.forEach((t, i) => { Q.setFromAxisAngle(up, t.rot); const w = t.r / SPEC[k].r; S.set(w, t.h, w); M.compose(V.set(t.x, t.y, t.z), Q, S); a.setMatrixAt(i, M); b?.setMatrixAt(i, M); col.set(L.col[0]).lerp(c2.set(L.col[1]), t.tint).lerp(c2.setRGB(.13, .13, .09), .16).multiplyScalar(1.5); if (snow && SPEC[k].base > .05) col.lerp(c2.setRGB(1.75, 1.95, 2.2), snow * (.55 + .45 * t.tint)); a.setColorAt(i, col); });
+    yield; for (const [i, t] of l.entries()) { if (i % 300 === 299) yield; Q.setFromAxisAngle(up, t.rot); const w = t.r / SPEC[k].r; S.set(w, t.h, w); M.compose(V.set(t.x, t.y, t.z), Q, S); a.setMatrixAt(i, M); b?.setMatrixAt(i, M); col.set(L.col[0]).lerp(c2.set(L.col[1]), t.tint).lerp(c2.setRGB(.13, .13, .09), .16).multiplyScalar(1.5); if (snow && SPEC[k].base > .05) col.lerp(c2.setRGB(1.75, 1.95, 2.2), snow * (.55 + .45 * t.tint)); a.setColorAt(i, col); }
     a.computeBoundingSphere(); g.add(a); if (b) { b.computeBoundingSphere(); g.add(b); }
   }
   return g;
 }
-export function buildTrees(f, quality) {
-  const g = new THREE.Group(); const snow = f.course.biome === 'snow' ? .6 : 0; g.add(instances(f.trees, 0, snow));
+export function* buildTrees(f, quality) {
+  const g = new THREE.Group(); const snow = f.course.biome === 'snow' ? .6 : 0; g.add(yield* planting(f.trees, 0, snow));
   // Trees on the rest of the property, thinner with distance.
   const c = f.course, G = c.grid, map = courseMap(c), r = rng(c.id + 'far'), far = [], W = (G.w - 1) * G.step, H = (G.h - 1) * G.step, kinds = [...new Set(f.trees.filter(t => SPEC[t.k].base > .05).map(t => t.k))]; if (!kinds.length) kinds.push('oak');
   const put = (e, n) => { const [x, z] = f.toLocal(e, n); if (x > f.x0 + 1 && x < f.x1 - 1 && z > f.z0 + 1 && z < f.z1 - 1) return; const h = demAt(c, e, n); if (c.sea !== undefined && h < c.sea + 1) return; const k = r.pick(kinds), s = SPEC[k], t = r.range(...s.h); far.push({ x, z, y: h - .5, k, h: t, r: t * s.r * 1.15, rot: r() * 6.28, tint: r(), d: Math.max(f.x0 - x, x - f.x1, f.z0 - z, z - f.z1) }); };
-  for (let i = 0; i < c.trees.length; i += 2) put(c.trees[i], c.trees[i + 1]);
-  const S = 11; for (let e = G.x0; e < G.x0 + W; e += S) for (let n = G.y0; n < G.y0 + H; n += S) { const a = e + r() * S, b = n + r() * S; if (map.wood(a, b) && r() < .8) put(a, b); }
-  far.sort((a, b) => a.d - b.d); g.add(instances(far.slice(0, quality > 1 ? 3600 : 1300), 9, snow)); return g;
+  for (let i = 0; i < c.trees.length; i += 2) { if (i % 400 === 0) yield; put(c.trees[i], c.trees[i + 1]); }
+  const S = 11; for (let e = G.x0; e < G.x0 + W; e += S, yield) for (let n = G.y0; n < G.y0 + H; n += S) { const a = e + r() * S, b = n + r() * S; if (map.wood(a, b) && r() < .8) put(a, b); }
+  far.sort((a, b) => a.d - b.d); yield; g.add(yield* planting(far.slice(0, quality > 1 ? 3600 : 1300), 9, snow)); return g;
 }
 // Houses, clubhouses and hotels from the map: walls with real windows and doors, roofs that overhang, chimneys where they belong.
 const STYLES = { stone: { walls: ['#c9bda6', '#b9ac96', '#d6ccb8', '#a99d8a', '#e2dccd'], roofs: ['#4d5358', '#5a5f63', '#6a5a50'], brick: 1, chim: 1 }, warm: { walls: ['#efe4cf', '#e8d3b4', '#f3ede0', '#dcc4a2', '#f0dcc6'], roofs: ['#a9623f', '#b57049', '#96553a'], brick: 0, chim: 0 }, town: { walls: ['#e4dfd4', '#b98f72', '#d5cdbd', '#a8755c', '#cfd3cf', '#8f9ca0'], roofs: ['#54504c', '#5b5f63', '#6b5a4d', '#474c50'], brick: .7, chim: .6 } }, STYLE = { links: 'stone', heath: 'stone', dunes: 'town', desert: 'warm', med: 'warm', florida: 'warm', tropical: 'warm', coastal: 'warm' };
-export function buildBuildings(f) {
+export function* buildBuildings(f) {
   const P = [], C = [], U = [], K = [], col = new THREE.Color(), r = rng(f.course.id + 'b'), Y = STYLES[STYLE[f.course.biome] || 'town'];
   const list = (f.course.polys.building || []).map(rec => { const p = f.ring(rec[0]); return [p, Math.hypot(Math.max(f.x0 - p[0], 0, p[0] - f.x1), Math.max(f.z0 - p[1], 0, p[1] - f.z1))]; }).filter(o => o[1] < 420).sort((a, b) => a[1] - b[1]).slice(0, 380);
   // u: column and height for walls, or -1 for anything without windows. k: columns on this wall, brickwork, a number of its own.
   const tri = (a, b, c, k, u, w) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) { C.push(...k); U.push(...(u ? u[i] : [-1, 0])); K.push(...(w || [0, 0, 0])); } }, quad = (a, b, c, d, k, u, w) => { tri(a, b, c, k, u && [u[0], u[1], u[2]], w); tri(a, c, d, k, u && [u[0], u[2], u[3]], w); };
-  for (const [p] of list) {
+  let done = 0; for (const [p] of list) { if (++done % 12 === 0) yield;
     let pts = []; for (let i = 0; i < p.length; i += 2) pts.push(new THREE.Vector2(p[i], p[i + 1])); pts = pts.filter((q, i) => q.distanceTo(pts[(i + 1) % pts.length]) > .05); if (pts.length < 3) continue; let A = THREE.ShapeUtils.area(pts); if (A < 0) { pts.reverse(); A = -A; } if (A < 25) continue; const N = pts.length;
     let lo = 1e9, cx = 0, cz = 0; for (const q of pts) { const e = f.toCourse(q.x, q.y); lo = Math.min(lo, demAt(f.course, e[0], e[1])); cx += q.x / N; cz += q.y / N; } const floors = A > 900 ? r.pick([2, 3, 3]) : A > 170 ? 2 : r() < .55 ? 2 : 1, h = floors * 2.95 + .35, id = r(), brick = r() < Y.brick ? 1 : 0, wall = col.set(r.pick(Y.walls)).toArray(), roof = col.set(r.pick(Y.roofs)).toArray(), trim = col.set('#efece2').toArray(), dark = roof.map(v => v * .8), top = lo + h, door = r() * N | 0;
     const out = pts.map((q, i) => { const a = pts[(i + N - 1) % N], b = pts[(i + 1) % N], u = [q.x - a.x, q.y - a.y], v = [b.x - q.x, b.y - q.y], lu = Math.hypot(...u) || 1, lv = Math.hypot(...v) || 1, n1 = [u[1] / lu, -u[0] / lu], n2 = [v[1] / lv, -v[0] / lv], k = Math.max(.45, 1 + n1[0] * n2[0] + n1[1] * n2[1]); return [(n1[0] + n2[0]) / k, (n1[1] + n2[1]) / k]; }), off = (d, y) => pts.map((q, i) => [q.x + out[i][0] * d, y, q.y + out[i][1] * d]);
@@ -114,8 +117,8 @@ export function buildBuildings(f) {
       if (r() < Y.chim) { const x = R1[0] + (R2[0] - R1[0]) * .22, z = R1[2] + (R2[2] - R1[2]) * .22, y = top + rise, c = brick ? wall.map(v => v * .8) : wall, w = .36, S = [[-w, -w], [w, -w], [w, w], [-w, w]]; for (let e = 0; e < 4; e++) { const g = S[e], n = S[(e + 1) % 4]; quad([x + g[0], y - 1.1, z + g[1]], [x + n[0], y - 1.1, z + n[1]], [x + n[0], y + .9, z + n[1]], [x + g[0], y + .9, z + g[1]], c); } quad(...S.map(g => [x + g[0], y + .9, z + g[1]]), dark); } }
     else { const d = Math.min(2.4, Math.sqrt(A) * .11), T = off(-d, top + .12 + d * .62), flat = THREE.ShapeUtils.triangulateShape(pts, []); for (let i = 0; i < N; i++) { const j = (i + 1) % N; quad(B[i], B[j], T[j], T[i], roof); } for (const [a, b, c] of flat) tri(T[a], T[b], T[c], roof.map(v => v * .92)); }
   }
-  if (!P.length) return new THREE.Group(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('aK', new THREE.Float32BufferAttribute(K, 3)); g.computeVertexNormals(); const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  m.onBeforeCompile = s => { s.vertexShader = 'attribute vec3 aK; varying vec2 vU; varying vec3 vK,vWd;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvU=uv; vK=aK; vWd=position;'); s.fragmentShader = 'varying vec2 vU; varying vec3 vK,vWd; float hs(vec2 p){ return fract(sin(dot(p,vec2(12.99,78.23)))*43758.5); }\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  if (!P.length) return new THREE.Group(); yield; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); yield; g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('aK', new THREE.Float32BufferAttribute(K, 3)); yield; g.computeVertexNormals(); yield; const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  m.onBeforeCompile = s => { s.vertexShader = 'attribute vec3 aK; varying vec2 vU; flat varying vec3 vK; varying vec3 vWd;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvU=uv; vK=aK; vWd=position;'); s.fragmentShader = /* flat: the same number all over a wall. Blended across it, tiny differences made the windows sparkle. */ 'varying vec2 vU; flat varying vec3 vK; varying vec3 vWd; float hs(vec2 p){ return fract(sin(dot(p,vec2(12.99,78.23)))*43758.5); }\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
     { vec3 w3=vWd; float px=length(fwidth(w3)); if(vU.x<0.){ float rw=fract(w3.y*3.4); diffuseColor.rgb*=1.-.20*smoothstep(.75,.98,rw)*(1.-smoothstep(.04,.16,px)); }
     else { float along=w3.x+w3.z; float cy=vU.y/.24; vec2 bk=vec2(along/.62+step(.5,fract(cy*.5))*.5,cy); float fade=1.-smoothstep(.03,.12,px); if(vK.y>.5) diffuseColor.rgb*=mix(1.,(.82+.30*hs(floor(bk)))*(1.-.22*max(smoothstep(.9,.97,fract(bk.x)),smoothstep(.84,.95,fract(bk.y)))),fade); diffuseColor.rgb*=.80+.20*smoothstep(-.1,1.6,vU.y); diffuseColor.rgb*=mix(.72,1.,step(.38,vU.y));
       if(vK.x>.5){ vec2 c=vec2(vU.x,(vU.y-.35)/2.95), f=fract(c), q=floor(c); float e=.012+fwidth(c.x)+.0; float ey=.012+fwidth(c.y); bool dr=vK.z>0.&&q.y<.5&&abs(q.x-floor(vK.x*.5))<.5; vec4 R=dr?vec4(.31,.69,-.1,.76):vec4(.29,.71,.30,.80);

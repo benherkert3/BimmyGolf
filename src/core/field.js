@@ -1,7 +1,7 @@
 // The playable hole: converts course data to a hole-local frame and answers
 // "what surface is here" and "how high is it" for both physics and rendering.
 // Local frame: metres, +x right, -z from tee towards the green, +y up.
-import { rng, clamp, smooth, lerp } from './rng.js';
+import { rng, clamp, smooth, lerp } from './rng.js'; import { all } from './steps.js';
 
 export const CELL = 1.6;      // terrain grid spacing
 export const BAND = 12;       // signed distances are kept within +-12 m
@@ -45,7 +45,8 @@ export function demAt(c, e, n) {
 const bbox = r => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (let i = 0; i < r.length; i += 2) { a = Math.min(a, r[i]); b = Math.max(b, r[i]); c = Math.min(c, r[i + 1]); d = Math.max(d, r[i + 1]); } return [a, b, c, d]; };
 
 export class Field {
-  constructor(course, hole, seed = 'r1') {
+  // later: leave the slow part in .work, to be done bit by bit.
+  constructor(course, hole, seed = 'r1', later) {
     this.course = course; this.hole = hole;
     const L = hole.line, tee = L[0], pin = L.at(-1), len = Math.hypot(pin[0] - tee[0], pin[1] - tee[1]);
     const f = [(pin[0] - tee[0]) / len, (pin[1] - tee[1]) / len];
@@ -59,9 +60,9 @@ export class Field {
     this.sw = Math.ceil(this.x1 - this.x0) + 1; this.sh = Math.ceil(this.z1 - this.z0) + 1; // 1 m distance grid
     this.r = rng(course.id + hole.n + 'terrain');
     this.sea = course.sea;
-    this.buildDistances(); this.buildHeights(); this.placePin(seed); this.placeTrees();
-    this.teePos = this.findTee();
+    this.work = this.survey(seed); if (!later) all(this.work);
   }
+  *survey(seed) { yield* this.buildDistances(); yield* this.buildHeights(); this.placePin(seed); yield; yield* this.placeTrees(); this.teePos = this.findTee(); this.work = null; }
   toLocal(e, n) { const a = e - this.org[0], b = n - this.org[1], [fe, fn] = this.fwd; return [a * fn - b * fe, -(a * fe + b * fn)]; }
   toCourse(x, z) { const [fe, fn] = this.fwd; return [this.org[0] + x * fn - z * fe, this.org[1] - x * fe - z * fn]; }
   ring(r) { const o = new Float64Array(r.length); for (let i = 0; i < r.length; i += 2) { const p = this.toLocal(r[i], r[i + 1]); o[i] = p[0]; o[i + 1] = p[1]; } return o; }
@@ -99,15 +100,15 @@ export class Field {
     }
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const o = j * w + i, v = ins[o] ? dist[o] : -dist[o], k = (j + j0) * sw + i + i0; if (v > D[k]) D[k] = v; }
   }
-  buildDistances() {
+  *buildDistances() {
     this.sd = {}; const n = this.sw * this.sh;
     this.waters = [];
     for (const c of CLASSES) this.sd[c] = new Float32Array(n).fill(-BAND);
-    for (const c of ['fairway', 'green', 'bunker', 'tee', 'sand', 'wood']) for (const p of this.localPolys(c)) this.stamp(this.sd[c], p.rings);
-    for (const p of this.localPolys('water')) { this.stamp(this.sd.water, p.rings); this.waters.push(p); }
+    for (const c of ['fairway', 'green', 'bunker', 'tee', 'sand', 'wood']) { yield; for (const p of this.localPolys(c)) { this.stamp(this.sd[c], p.rings); yield; } }
+    for (const p of this.localPolys('water')) { this.stamp(this.sd.water, p.rings); this.waters.push(p); yield; }
     for (const l of this.course.paths) { // paths are lines: distance to centre minus half width
       const r = this.ring(l), b = bbox(r); if (b[1] < this.x0 || b[0] > this.x1 || b[3] < this.z0 || b[2] > this.z1) continue;
-      this.stamp(this.sd.path, [r], 4);
+      this.stamp(this.sd.path, [r], 4); yield;
     }
     { const [tx, tz] = this.line[0]; let near = -99; for (let a = -24; a <= 24; a += 2) for (let b = -24; b <= 24; b += 2) near = Math.max(near, this.dist('tee', tx + a, tz + b)); if (near < 1.4) { const r = new Float64Array([tx - 5, tz - 5, tx + 5, tz - 5, tx + 5, tz + 7, tx - 5, tz + 7]); this.made = { rings: [r], b: bbox(r) }; this.stamp(this.sd.tee, [r]); } } // no mapped tee: lay one
     const P = this.sd.path; for (let i = 0; i < n; i++) P[i] += 1.25;
@@ -119,7 +120,7 @@ export class Field {
     return (D[k] * (1 - a) + D[k + 1] * a) * (1 - b) + (D[k + this.sw] * (1 - a) + D[k + this.sw + 1] * a) * b;
   }
   natural(x, z) { const p = this.toCourse(x, z); return demAt(this.course, p[0], p[1]); }
-  buildHeights() {
+  *buildHeights() {
     // Water surface levels: low side of the bank.
     for (const w of this.waters) {
       const hs = []; for (const r of w.rings) for (let i = 0; i < r.length; i += 2) hs.push(this.natural(r[i], r[i + 1]));
@@ -137,7 +138,7 @@ export class Field {
     const tees = [...this.localPolys('tee'), ...(this.made ? [this.made] : [])].map(t => { const [a, b, c, d] = bbox(t.rings[0]); return { a, b, c, d, h: this.natural((a + b) / 2, (c + d) / 2) + .15 }; });
     this.greens = greens; const home = tees.find(q => 0 > q.a - 1 && 0 < q.b + 1 && 0 > q.c - 1 && 0 < q.d + 1)?.h ?? this.natural(0, 0), pad = this.sea !== undefined && home < this.sea + 1.6 ? this.sea + 1.6 : home;
     const nx = this.nx + 1, nz = this.nz + 1, H = this.H = new Float32Array(nx * nz), pot = this.course.pot ? 1.5 : .8, sea = this.sea ?? -1e9;
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    for (let j = 0; j < nz; j++) { if (j % 3 === 0) yield; for (let i = 0; i < nx; i++) {
       const x = this.x0 + i * CELL, z = this.z0 + j * CELL; let h = this.natural(x, z);
       const g = this.dist('green', x, z), t = this.dist('tee', x, z), b = this.dist('bunker', x, z), w = this.dist('water', x, z);
       if (g < -3 && h > sea) h += .07 * Math.sin(x * .19 + 2 * Math.sin(z * .06)) * Math.sin(z * .16 + x * .05); // fine ground movement
@@ -151,7 +152,7 @@ export class Field {
       // A tee cut into a bank keeps level ground around it, so nobody stands with a wall of grass at their back.
       { const d = Math.hypot(x, z); if (d < 24 && g < -9 && b < -2 && w < -11) h = Math.min(h, pad + .15 + Math.max(0, d - 6.5) * .4); }
       H[j * nx + i] = h;
-    }
+    } }
   }
   height(x, z) { // exact triangle interpolation, matching the rendered mesh
     const nx = this.nx + 1, u = clamp((x - this.x0) / CELL, 0, this.nx - .001), v = clamp((z - this.z0) / CELL, 0, this.nz - .001), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * nx + i, H = this.H;
@@ -206,7 +207,7 @@ export class Field {
   clearForTree(x, z) {
     return this.dist('fairway', x, z) < -5 && this.dist('green', x, z) < -9 && this.dist('tee', x, z) < -4 && this.dist('bunker', x, z) < -2.5 && !this.isWater(x, z) && this.dist('water', x, z) < -2 && this.dist('path', x, z) < -1 && this.lineDist(x, z) > 13;
   }
-  placeTrees() {
+  *placeTrees() {
     const T = this.trees = [], r = rng(this.course.id + this.hole.n + 'trees'), kinds = TREES[this.course.biome] || TREES.parkland;
     const add = (x, z, bushy) => { const k = bushy ? kinds.bush : pickW(r, kinds.trees), s = SPEC[k], h = r.range(s.h[0], s.h[1]); T.push({ x, z, y: this.height(x, z) - .1, k, h, r: h * s.r * r.range(.88, 1.12), rot: r() * 6.28, tint: r() }); };
     const t = this.course.trees;
@@ -214,7 +215,7 @@ export class Field {
     const built = this.localPolys('building'), inB = (x, z) => built.some(p => x > p.b[0] - 3 && x < p.b[1] + 3 && z > p.b[2] - 3 && z < p.b[3] + 3), real = T.length;
     const area = (this.x1 - this.x0) * (this.z1 - this.z0), sparse = real < area / 2600, fill = this.course.fill ?? kinds.fill;
     const S = 6.5;
-    for (let gx = this.x0 + 5; gx < this.x1 - 5; gx += S) for (let gz = this.z0 + 5; gz < this.z1 - 5; gz += S) {
+    for (let gx = this.x0 + 5; gx < this.x1 - 5; gx += S, yield) for (let gz = this.z0 + 5; gz < this.z1 - 5; gz += S) {
       const x = gx + r() * S, z = gz + r() * S, q = r(); if (!this.inBounds(x, z) || !this.clearForTree(x, z)) continue;
       const wood = this.dist('wood', x, z) > 0, p = wood ? .62 : sparse ? fill * smooth(-7, -BAND, this.dist('fairway', x, z)) : 0;
       if (q < p && !inB(x, z)) { if (!wood || !T.slice(0, real).some(o => Math.hypot(o.x - x, o.z - z) < 4)) add(x, z); }

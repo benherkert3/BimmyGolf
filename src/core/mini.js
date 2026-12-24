@@ -7,7 +7,7 @@ const G = 9.81, R = .02135, CURB = .05, LIP = .09, TAU = Math.PI * 2;
 export const RAIL = LIP, WALL = CURB;
 // Obstacle time is sent with a shot as a 16-bit count of 1/64 s, so every period divides 1024 s exactly.
 export const TICK = 64, WRAP = 1024, period = p => WRAP / Math.round(WRAP / p), stamp = t => Math.round((((t % WRAP) + WRAP) % WRAP) * TICK) % 65536;
-export const fieldFor = (course, hole, seed) => course.mini ? new MiniField(course, hole) : new Field(course, hole, seed);
+export const fieldFor = (course, hole, seed, later) => course.mini ? new MiniField(course, hole) : new Field(course, hole, seed, later);
 export const simFor = (f, o) => f.mini ? new MiniSim(f, o) : new Sim(f, o);
 const inPoly = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
 const segDist = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1e-9)); return Math.hypot(x - ax - t * dx, z - az - t * dz); };

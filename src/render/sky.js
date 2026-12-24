@@ -2,28 +2,55 @@ import * as THREE from 'three';
 import { shared } from './noise.js';
 import { CELL } from '../core/field.js';
 const FN = /* glsl */`
-uniform sampler2D uNoise; uniform vec3 cTop,cHor,cSun,uSun; uniform float uTime,uCloud;
-vec3 skyBase(vec3 d){ float h=max(d.y,0.); vec3 c=mix(cHor,cTop,1.-exp(-h*4.2)); c=mix(c,cHor*1.06,exp(-h*16.)*.6); float s=max(dot(d,uSun),0.); c+=cSun*(pow(s,5.)*.13+pow(s,40.)*.20+pow(s,400.)*.5)*(1.-uCloud*.55); return c; }
-float cl(vec2 p){ return texture2D(uNoise,p).r*.52+texture2D(uNoise,p*2.13+.37).g*.26+texture2D(uNoise,p*4.7+.11).b*.14+texture2D(uNoise,p*9.7).a*.08; }`;
+uniform sampler2D uNoise; uniform vec3 cTop,cHor,cSun,uSun; uniform float uTime,uCloud,uHead; uniform sampler2D uSky; const float PI=3.14159265;
+vec3 skyBase(vec3 d){ float h=max(d.y,0.); vec3 c=mix(cHor,cTop,1.-exp(-h*4.2)); c=mix(c,cHor*1.06,exp(-h*16.)*.6); float s=max(dot(d,uSun),0.); c+=cSun*(pow(s,5.)*.13+pow(s,40.)*.20+pow(s,400.)*.5)*(1.-uCloud*.55); return c; }`;
 // Far ridges on the horizon of courses that are not by the sea: [height, how jagged, colour].
 const RIDGE = { desert: [.115, 1, '#8a6a66'], heath: [.03, .1, '#5f7480'], northeast: [.045, .15, '#5a7688'], parkland: [.06, .35, '#5d7790'], coastal: [.055, .4, '#5f7890'], pines: [.03, .1, '#54727c'], redwood: [.08, .5, '#4f6f80'], fescue: [.022, .1, '#6b808c'], links: [.022, .1, '#6b808c'], sandbelt: [.04, .3, '#5f7690'], med: [.095, .8, '#7a7f96'], florida: [.012, .1, '#5b7878'] };
-export function skyUniforms(l, sun, f) { const R = f && !f.mini && f.sea === undefined && !l.stars && (f.course.id === 'emirates' ? [.018, .1, '#a08a72'] : RIDGE[f.course.biome]) || [0, 0, '#000000']; const C = h => ({ value: new THREE.Color(h) }); return { uNoise: shared.uNoise, uTime: shared.uTime, cTop: C(l.top), cHor: C(l.hor), cSun: C(l.sun), uSun: { value: sun.clone() }, uCloud: { value: l.cloud }, uStar: { value: l.stars || 0 }, uRidge: { value: new THREE.Vector2(R[0], R[1]) }, cRidge: { value: new THREE.Color(R[2]) }, uHead: { value: f?.heading || 0 } }; }
+export function skyUniforms(l, sun, f) { const R = f && !f.mini && f.sea === undefined && !l.stars && (f.course.id === 'emirates' ? [.018, .1, '#a08a72'] : RIDGE[f.course.biome]) || [0, 0, '#000000']; const C = h => ({ value: new THREE.Color(h) }); return { uNoise: shared.uNoise, uTime: shared.uTime, cTop: C(l.top), cHor: C(l.hor), cSun: C(l.sun), uSun: { value: sun.clone() }, uCloud: { value: l.cloud }, uStar: { value: l.stars || 0 }, uRidge: { value: new THREE.Vector2(R[0], R[1]) }, cRidge: { value: new THREE.Color(R[2]) }, uHead: { value: f?.heading || 0 }, uSky: { value: none() } }; }
+let blank; const none = () => { if (!blank) { blank = new THREE.DataTexture(new Uint8Array(4), 1, 1); blank.needsUpdate = true; } return blank; };
+// ---- clouds
+// Real clouds are lumps of mist with light going through them. Following the light through them for every dot on the screen would be far too
+// slow, so it is done once for the whole sky and kept as a picture: how thick (r), how bright (g), and thin high streaks (b). It goes all the
+// way round, with more rows near the horizon where the eye is. Every hole of the round uses the same one, turned to the right side.
+const WIDE = 1.45, LIT = `precision highp float; uniform sampler2D uNoise; uniform vec3 uSun; uniform float uCloud,uSeed; varying vec2 vU; const float LOW=1., TALL=.56;
+float nz(vec2 p,float l){ return textureLod(uNoise,p,l).r; }
+float mist(vec3 q,float fine){ float h=(q.y-LOW)/TALL; if(h<0.||h>1.) return 0.; vec2 p=q.xz*.062+uSeed; float big=nz(p*.37+.2,3.), n=nz(p,3.)*.72+nz(p*1.93+.37,3.)*.28; n+=(big-.5)*.34;
+  float lo=mix(.60,.20,smoothstep(.22,1.,uCloud)), d=(n-lo)*1.25-(h*.07+h*h*.17)*mix(1.,.55,uCloud)-(1.-smoothstep(0.,.07,h))*.10; if(d<-.06) return 0.;
+  if(fine>0.){ vec2 a=vec2(q.x+q.z*.31,q.y*1.15-q.z*.17), b=vec2(q.z-q.x*.23,q.y*1.15+q.x*.13); float w=nz(a*.17,3.)+nz(b*.17+.5,3.)-1., v=nz(a*.43+.3,3.)+nz(b*.43,3.)-1.; d+=w*.20+v*.15; if(fine>1.){ float x=nz(a*1.1+.1,2.)+nz(b*1.1+.6,2.)-1.; d+=x*.085; } }
+  return clamp(d*15.,0.,1.); }
+void main(){ float az=vU.x*6.2831853, el=pow(vU.y,${WIDE})*1.5707963; vec3 d=vec3(sin(az)*cos(el),sin(el),-cos(az)*cos(el)); float up=d.y+.045; vec3 r=vec3(d.xz/up,0.);
+  float T=1., L=0., t0=LOW, W=0.; float mu=dot(d,uSun); const int N=72; float jit=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);
+  for(int i=0;i<N;i++){ float y=LOW+TALL*(float(i)+jit)/float(N); vec3 q=vec3(d.x/up*y,y,d.z/up*y); float m=mist(q,2.); if(m<=.002) continue;
+    float s=0., st=.055; vec3 e=q; for(int k=0;k<5;k++){ e+=uSun*st; s+=mist(e,k<2?1.:0.)*st; st*=1.75; }
+    float beam=exp(-s*13.)*.66+exp(-s*3.2)*.34, edge=1.-exp(-m*4.), h=(y-LOW)/TALL; float bright=beam*mix(.62,1.,edge)*.80+h*.22; if(uCloud>.7) bright=.42+(nz(q.xz*.012+uSeed,3.)-.5)*1.5+(nz(q.xz*vec2(.043,.030)+.3,3.)-.5)*.9+(nz(q.xz*.10,3.)-.5)*.4;
+    float a=1.-exp(-m*TALL/float(N)*min(1./up,5.)*26.); L+=T*a*bright; W+=T*a; T*=1.-a; if(T<.01) break; }
+  vec2 hp=d.xz/(d.y+.16), w=hp+vec2(texture2D(uNoise,hp*.05+.3).r,texture2D(uNoise,hp*.05+.8).g)*.22; float veil=texture2D(uNoise,w*vec2(.006,.013)+uSeed*1.7).r*.6+texture2D(uNoise,w*vec2(.013,.031)+uSeed).r*.4, comb=texture2D(uNoise,w*vec2(.012,.075)+.4).r*.55+texture2D(uNoise,w*vec2(.02,.12)+.1).g*.45; float ci=smoothstep(.47,.70,veil)*smoothstep(.30,.72,comb);
+  gl_FragColor=vec4(1.-T,W>.001?L/W:0.,ci,1.); }`;
+export class Clouds {
+  constructor(r) { this.r = r; this.key = ''; this.sets = []; this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.s = new THREE.Scene(); this.m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { uNoise: shared.uNoise, uSun: { value: new THREE.Vector3() }, uCloud: { value: 0 }, uSeed: { value: 0 } }, vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: LIT }); this.s.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.m)); }
+  // One strip a frame. The picture being made is never the one in use.
+  *paint(l, id, big) {
+    const key = id + l.az + l.el + l.cloud, had = this.sets.find(q => q.key === key); if (had) { had.used = performance.now(); return had.T.texture; }
+    const W = big ? 4096 : 3072, H = big ? 1024 : 768, n = big ? 16 : 32; let q = this.sets.length < 2 ? null : this.sets.sort((a, b) => a.used - b.used)[0]; if (!q) this.sets.push(q = { T: new THREE.WebGLRenderTarget(W, H, { depthBuffer: false, wrapS: THREE.RepeatWrapping, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }) }); q.key = ''; q.used = performance.now(); const a = l.az * Math.PI / 180, e = l.el * Math.PI / 180, u = this.m.uniforms; let sd = 7; for (const c of id) sd = (sd * 31 + c.charCodeAt(0)) % 9973; const r = this.r;
+    for (let i = 0; i < n; i++) { yield 'frame'; const was = r.getRenderTarget(), auto = r.autoClear; u.uSun.value.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); u.uCloud.value = l.cloud; u.uSeed.value = sd / 9973 * 5; q.T.scissorTest = true; q.T.scissor.set(0, H * i / n, W, H / n); r.autoClear = false; try { r.setRenderTarget(q.T); r.render(this.s, this.cam); } finally { q.T.scissorTest = false; r.setRenderTarget(was); r.autoClear = auto; } }
+    q.key = key; return q.T.texture;
+  }
+  lost() { for (const q of this.sets) q.key = ''; }
+}
 export function buildSky(u) {
   const m = new THREE.ShaderMaterial({ uniforms: u, side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }',
-    // Two cloud layers: sunlit cumulus, shaded by looking toward the sun through the layer, and thin high streaks.
-    fragmentShader: FN + `uniform float uStar,uHead; uniform vec2 uRidge; uniform vec3 cRidge; varying vec3 vD; void main(){ vec3 d=normalize(vD); vec3 c=skyBase(d); if(uStar>.5&&d.y>.02){ vec3 a=d*90., i=floor(a); float h=fract(sin(dot(i,vec3(12.99,78.23,37.72)))*43758.5); c+=step(.985,h)*smoothstep(.38,.0,length(fract(a)-.5))*(.5+.5*fract(h*91.))*smoothstep(.02,.25,d.y)*1.6; } c+=cSun*smoothstep(.99962,.99982,dot(d,uSun))*9.*(1.-uCloud*.8);
-      if(d.y>.012){ vec2 hp=d.xz/(d.y+.10); float ci=texture2D(uNoise,hp*vec2(.011,.035)+.6+uTime*.0002).r*.6+texture2D(uNoise,hp*vec2(.05,.13)).g*.4; c=mix(c,cHor*1.12+.06,smoothstep(.52,.86,ci)*.34*smoothstep(.02,.3,d.y));
-        vec2 p=hp*.034+uTime*.0005; float n=cl(p), lo=.60-uCloud*.17, hi=lo+.17; float k=smoothstep(lo,hi,n);
-        if(k>.002){ vec2 s=normalize(uSun.xz+1e-4)*.011; float dens=0.; for(int i=1;i<4;i++) dens+=max(cl(p+s*float(i))-lo,0.); float lit=exp(-dens*4.6); float core=smoothstep(lo,lo+.32,n);
-          vec3 sh=mix(cTop*.42+cHor*.42,cHor*.70,uCloud), li=mix(vec3(1.),cSun,.55)*mix(1.16,.92,uCloud); vec3 cc=mix(sh,li,clamp(lit*1.12-core*.30+.10,0.,1.)); cc+=cSun*pow(max(dot(d,uSun),0.),12.)*(1.-core)*.35;
-          cc=mix(cc,cHor*.75+.03,uStar*.8); c=mix(c,mix(cc,cHor,exp(-d.y*9.)*.8),k*smoothstep(.012,.14,d.y)*.95); } }
+    fragmentShader: FN + `uniform float uStar; uniform vec2 uRidge; uniform vec3 cRidge; varying vec3 vD; void main(){ vec3 d=normalize(vD); vec3 c=skyBase(d); if(uStar>.5&&d.y>.02){ vec3 a=d*90., i=floor(a); float h=fract(sin(dot(i,vec3(12.99,78.23,37.72)))*43758.5); c+=step(.985,h)*smoothstep(.38,.0,length(fract(a)-.5))*(.5+.5*fract(h*91.))*smoothstep(.02,.25,d.y)*1.6; } c+=cSun*smoothstep(.99962,.99982,dot(d,uSun))*9.*(1.-uCloud*.8);
+      if(d.y>.012){ float az0=atan(d.x,-d.z)+uHead; vec2 cu=vec2(az0/(2.*PI)+uTime*.00003,pow(asin(min(d.y,1.))*2./PI,1./${WIDE.toFixed(2)})); cu+=(texture2D(uNoise,cu*vec2(24.,9.)).ga-.5)*vec2(.0011,.0030); vec4 m=texture2D(uSky,cu);
+        c=mix(c,mix(vec3(1.),cSun,.35)*mix(1.,.30,uStar),m.b*.30*(1.-uCloud*.7)*smoothstep(.03,.32,d.y));
+        if(m.r>.004){ float sunny=max(dot(d,uSun),0.); vec3 sh=mix(cTop*.30+cHor*.50,cHor*.66,uCloud), li=mix(vec3(1.),cSun,.5)*mix(1.18,.95,uCloud); vec3 cc=mix(sh*mix(1.,.86,uCloud),li,smoothstep(.0,.92,m.g)*mix(1.,.62,uCloud)); cc+=cSun*pow(sunny,14.)*(1.-m.r)*.55;
+          cc=mix(cc,cHor*(.35+.6*m.g)+.02,uStar*.85); c=mix(c,mix(cc,cHor*1.02,exp(-d.y*11.)*.85),m.r*smoothstep(.012,.10,d.y)); } }
       if(uRidge.x>0.){ float az=atan(d.x,-d.z)+uHead; vec2 e=vec2(cos(az),sin(az)); for(int i=0;i<3;i++){ float k=float(i), s=1.+k*.7; vec2 q=e*(.055*s)+k*.31; float big=texture2D(uNoise,q).r*.7+texture2D(uNoise,q*2.3+.2).r*.3, jag=texture2D(uNoise,q*4.1+.7).g; float h=uRidge.x*(1.-k*.27)*(smoothstep(.25,.75,big)*.9+.14+uRidge.y*(abs(jag-.5)*.5)); float lit=clamp((texture2D(uNoise,q*3.+vec2(0.,d.y*2.5)).g-.5)*1.4+.5,0.,1.); vec3 rc=mix(cRidge*(.62+.5*lit)*(.55+.45*max(uSun.y,.2)),cHor,.74-k*.17); rc=mix(rc,cHor,exp(-max(d.y,0.)*46.)*.55); c=mix(c,rc,smoothstep(h+.0016,h-.0016,d.y)*step(-.05,d.y)); } }
       gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }` });
-  const s = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 20), m); s.frustumCulled = false; s.renderOrder = -10; return s;
+  const s = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 20), m); s.frustumCulled = false; s.renderOrder = 50; return s; // last of the solid things, so nothing is spent on sky that is behind something
 }
 // Terrain heights as a texture, so water knows how deep it is and can fade into the shore.
 function depthMap(f) { const w = f.nx + 1, h = f.nz + 1, d = new Uint16Array(w * h); for (let i = 0; i < d.length; i++) d[i] = THREE.DataUtils.toHalfFloat(f.H[i]); const t = new THREE.DataTexture(d, w, h, THREE.RedFormat, THREE.HalfFloatType); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
