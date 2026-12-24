@@ -2,6 +2,25 @@
 
 Each finished build that goes to the website and the shared Claude link gets an entry here.
 
+## v0.13 (soon)
+
+A new golf screen, in three layouts you can choose from.
+
+### New
+- Three layouts for the golf screen, in Settings under Golf screen, or from the pause menu during a round:
+  - One panel: scores and controls together at the bottom.
+  - TV scores: scores across the top, like a broadcast.
+  - Open view: no panels, so you see the most of the course.
+- More choices on the same page: small map, zoom button, text size, names or initials in the scores, chat from others, and buttons on the left or right in Open view.
+- Every special has its own icon, and its button always says what the special is.
+
+### Better
+- Much less on screen in online games. Whose turn it is, the scores, the money and the shot clock are all in one row.
+- To play a prank, pick it and then tap a player in the scores.
+- Messages show one at a time, away from the ball and the flag.
+- The small map is off to start with. The map button brings it back.
+- Putting and mini golf only show the buttons you can use.
+
 ## v0.12 (24 December 2026, 4:39 am ET)
 
 Chaos mode, a shot timer, and much smoother online games.

@@ -33,8 +33,8 @@ export class World {
     canvas.addEventListener('webglcontextlost', () => { this.lost = true; }); canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.pmrem.dispose(); this.pmrem = new THREE.PMREMGenerator(this.r); this.env = null; this.light?.(); this.resize(); });
   }
   resize() { const w = innerWidth, h = innerHeight; this.snowU.uH.value = h * this.dpr / 2; this.r.setPixelRatio(this.dpr); this.r.setSize(w, h, false); this.post?.size(Math.round(w * this.dpr), Math.round(h * this.dpr)); this.mirror.size(w * this.dpr, h * this.dpr, this.quality > 1 ? .6 : .4); this.cam.aspect = w / h; this.cam.fov = w < h ? 58 : 44; this.lens(this.playing); }
-  // On a phone held sideways the club panel would cover the ball, so the picture moves up by the height of the panel.
-  lens(playing) { this.playing = playing; const w = innerWidth, h = innerHeight; if (playing && h <= 480 && w > h) this.cam.setViewOffset(w, h, 0, Math.min(62, h * .16), w, h); else this.cam.clearViewOffset(); this.cam.updateProjectionMatrix(); }
+  // On a phone held sideways the club panel would cover the ball, so the picture moves up by the height of the panel. more: further up still, when the panel is tall.
+  lens(playing, more = 0) { this.playing = playing; this.more = more; const w = innerWidth, h = innerHeight, up = this.up = playing ? (h <= 480 && w > h ? Math.min(62, h * .16) : 0) + more : 0; if (up) this.cam.setViewOffset(w, h, 0, up, w, h); else this.cam.clearViewOffset(); this.cam.updateProjectionMatrix(); }
   // If the device cannot keep up, give up one thing at a time. Whatever does not help is put back: a phone in low power mode is
   // held at 30 frames a second however little there is to draw, and should not lose its picture for nothing.
   tune(dt) {
