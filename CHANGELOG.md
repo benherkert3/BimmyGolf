@@ -2,6 +2,18 @@
 
 Each finished build that goes to the website and the shared Claude link gets an entry here.
 
+## v0.16 (24 December 2026, 10:05 pm ET)
+
+Opens faster and runs lighter, with the same look.
+
+### Better
+- The game's name shows almost at once, instead of an empty screen.
+- The menu, the course behind it, and Bimmy and Herk all arrive sooner.
+- On the Claude link, Bimmy and Herk no longer have to be built on your device when you are not signed in.
+- The long stall while the game opens is gone. What is left is a few short ones.
+- Phones no longer smooth every edge twice, and the crowd takes much less work to draw.
+- Christmas Town is built in smaller steps, so the North Pole runs smoother.
+
 ## v0.15 (24 December 2026, 2:10 pm ET)
 
 Smoother and better looking, on phones and computers.

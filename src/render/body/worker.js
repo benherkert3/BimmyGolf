@@ -6,7 +6,7 @@ const KEEP = 24; let open; const db = () => open ??= new Promise(ok => { try { c
 const shelf = async mode => (await db())?.transaction('g', mode).objectStore('g');
 async function find({ key, ready }) {
   try { const s = await shelf('readonly'), v = s && await done(s.get(key)); if (v?.b) return unpack(await unsqueeze(v.b)); } catch (e) { console.warn('kept golfer', e); }
-  if (ready) try { const r = await fetch(ready, { signal: AbortSignal.timeout(9000) }); if (r.ok) return unpack(await unsqueeze(new Uint8Array(await r.arrayBuffer()))); } catch (e) { console.warn('ready golfer', e); } return null;
+  if (ready) try { const r = await fetch(ready, { signal: AbortSignal.timeout(9000) }); if (r.ok) return unpack(await unsqueeze(Uint8Array.from(atob((await r.json()).b), c => c.charCodeAt(0)))); } catch (e) { console.warn('ready golfer', e); } return null;
 }
 async function keep(key, b) { try { const z = await squeeze(b), s = await shelf('readwrite'); if (!s) return; await done(s.put({ b: z, t: Date.now() }, key)); const l = await done((await shelf('readonly')).getAllKeys()); if (l.length > KEEP) { const t = await done((await shelf('readonly')).getAll()), old = l.map((k, i) => [k, t[i].t]).sort((x, y) => x[1] - y[1]).slice(0, l.length - KEEP), w = await shelf('readwrite'); for (const [k] of old) w.delete(k); } } catch (e) { console.warn('keeping a golfer', e); } }
 const can = typeof DecompressionStream === 'function' && typeof CompressionStream === 'function';

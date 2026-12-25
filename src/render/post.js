@@ -4,7 +4,7 @@ const quad = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.x
 export class Post {
   // lite: for phones. The same passes with fewer samples on smaller pictures, and colours that take half the memory.
   constructor(r, lite) {
-    this.r = r; this.lite = lite; this.on = true; this.ao = true; this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.mesh.frustumCulled = false; this.scene = new THREE.Scene(); this.scene.add(this.mesh);
+    this.r = r; this.lite = lite; this.on = true; this.ao = this.glow = true; this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.mesh.frustumCulled = false; this.scene = new THREE.Scene(); this.scene.add(this.mesh);
     const rt = (o = {}) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, ...o }); this.main = rt({ depthBuffer: true, samples: 4, ...(lite && r.extensions.has('EXT_color_buffer_float') ? { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat } : {}) }); this.main.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
     this.aoT = rt({ type: THREE.UnsignedByteType }); this.aoB = rt({ type: THREE.UnsignedByteType }); this.b = Array.from({ length: lite ? 3 : 4 }, () => rt()); this.u = Array.from({ length: lite ? 2 : 3 }, () => rt()); const taps = lite ? 7 : 12;
     const M = (uniforms, fragmentShader) => new THREE.ShaderMaterial({ uniforms, vertexShader: quad, fragmentShader: 'varying vec2 vUv;\n' + fragmentShader, depthTest: false, depthWrite: false }), T = () => ({ value: null }), V2 = () => ({ value: new THREE.Vector2() });
@@ -32,8 +32,8 @@ export class Post {
   render(scene, cam) {
     const r = this.r; r.setRenderTarget(this.main); r.render(scene, cam); const auto = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false;
     if (this.ao) { const u = this.mAO.uniforms; u.uP.value.copy(cam.projectionMatrix); u.uI.value.copy(cam.projectionMatrixInverse); u.uT.value.set(1 / this.w, 1 / this.h); this.pass(this.mAO, this.aoT); const b = this.mBlur.uniforms; b.tA.value = this.aoT.texture; b.uT.value.set(1 / this.aoT.width, 1 / this.aoT.height); b.uNF.value.set(cam.near, cam.far); this.pass(this.mBlur, this.aoB); }
-    let src = this.main; this.b.forEach((t, i) => { const u = this.mDown.uniforms; u.tA.value = src.texture; u.uT.value.set(1 / src.width, 1 / src.height); u.uK.value = i ? 0 : 1; this.pass(this.mDown, t); src = t; });
-    for (let i = this.u.length - 1; i >= 0; i--) { const u = this.mUp.uniforms; u.tA.value = src.texture; u.tB.value = this.b[i].texture; u.uT.value.set(1 / src.width, 1 / src.height); this.pass(this.mUp, this.u[i]); src = this.u[i]; }
+    let src = this.main; if (!this.glow) src = { texture: this.none ??= Object.assign(new THREE.DataTexture(new Uint8Array(4), 1, 1), { needsUpdate: true }) }; else { this.b.forEach((t, i) => { const u = this.mDown.uniforms; u.tA.value = src.texture; u.uT.value.set(1 / src.width, 1 / src.height); u.uK.value = i ? 0 : 1; this.pass(this.mDown, t); src = t; });
+    for (let i = this.u.length - 1; i >= 0; i--) { const u = this.mUp.uniforms; u.tA.value = src.texture; u.tB.value = this.b[i].texture; u.uT.value.set(1 / src.width, 1 / src.height); this.pass(this.mUp, this.u[i]); src = this.u[i]; } }
     const o = this.mOut.uniforms; o.tAO.value = this.aoB.texture; o.tG.value = src.texture; o.uAO.value = this.ao ? 1 : 0; o.uAsp.value = this.w / this.h; this.pass(this.mOut, null); r.shadowMap.autoUpdate = auto;
   }
 }
