@@ -6,7 +6,7 @@ import { CONTESTS } from './core/contest.js';
 import { GROUND } from './render/palette.js';
 import { paint } from './render/mini.js';
 import { move, moveId } from './core/special.js'; import { special } from './icons.js';
-import { PRANKS } from './core/chaos.js';
+import { PRANKS } from './core/chaos.js'; import { DRILLS } from './core/drills.js';
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const speedOf = p => { const v = p.o.course.green * (p.f.wet ? .85 : 1); return v >= 12 ? 'Fast green' : v < 9.7 ? 'Slow green' : 'Green'; };
 export const LOOK = { hud: 'one', mini: false, zoom: true, big: false, names: 'names', side: 'right' }; // the round screen as it comes
@@ -37,15 +37,15 @@ export class Hud {
   // The words round the big number: how far, up or down, what the ball is sitting on, and which shot this is.
   far(p, dist, put) { const ft = dist * 3.281, t = put || ft < 60 ? (this.units === 'm' ? dist.toFixed(1) + ' m' : Math.round(ft) + ' ft') : this.d(dist), i = t.lastIndexOf(' '); $('#toPin').innerHTML = `${t.slice(0, i)}<small>${t.slice(i + 1)}</small>`; }
   lay(p, up, lie) { $('#rise').textContent = Math.abs(up) < 1 ? 'Level' : `${Math.abs(up)} ${lie === 'green' ? 'in' : 'ft'} ${up > 0 ? 'up' : 'down'}`; $('#lie').textContent = p.f.mini || !SURF[lie] ? '' : `, ${(p.strokes < 1 && lie === 'tee' ? 'tee' : lie === 'green' ? speedOf(p) : SURF[lie].label).toLowerCase()}`; }
-  nth(p, n) { $('#hPar').textContent = p.o.range ? 'Practice' : `Hole ${p.h.n}, par ${p.h.par}`; $('#stroke').textContent = p.o.range ? `, ball ${p.o.range.n + 1}` : p.o.contest ? `, ball ${p.k + 1} of ${p.o.holes.length}` : `, shot ${n}`; }
+  nth(p, n) { $('#hPar').textContent = p.o.range ? p.o.range.name : `Hole ${p.h.n}, par ${p.h.par}`; $('#stroke').textContent = p.o.range ? p.o.range.ball : p.o.contest ? `, ball ${p.k + 1} of ${p.o.holes.length}` : `, shot ${n}`; }
   // Whose ball is in the air, or who is about to play.
   whose(p, next) { const q = p.o.party, u = q?.up || q?.me[0], me = !u || u.kind === 'me' && q.me.length === 1, kind = p.club?.id === 'P' ? 'putt' : p.lie === 'tee' && p.h?.par > 3 ? 'drive' : p.dist * YD < 40 ? 'chip' : 'shot'; $('#who').textContent = next ? `${u?.name || ''} to play` : `${me ? 'Your' : u.name + '’s'} ${kind}`; }
   live0() { const e = $('#live'); e.hidden = true; e.textContent = ''; }
   name(p) { const n = [p.shot !== 'full' && SHOTS[p.shot]?.name, p.shape < 0 ? 'Draw' : p.shape > 0 ? 'Fade' : 0, p.loft < 0 ? 'Low' : p.loft > 0 ? 'High' : 0].filter(Boolean).join(' '); $('#btnShot span').textContent = n || (this.look.hud === 'open' ? 'Full shot' : 'Shot type'); }
   // The range shows its flag and how you are doing in place of a hole.
-  range(p) { const r = p.o?.range, e = $('#btnRange'); this.root.classList.toggle('range', !!r); e.hidden = !r; if (!r) return; e.firstChild.textContent = r.label; $('#total').textContent = r.tally || 'No limit'; }
+  range(p) { const r = p.o?.range, e = $('#btnRange'); this.root.classList.toggle('range', !!r); e.hidden = !r; if (!r) return; e.firstChild.textContent = r.label; e.lastChild.textContent = r.game ? 'Rules' : 'Change'; $('#total').textContent = r.tally || 'No limit'; }
   hole(p) { this.root.classList.toggle('putt', !!p.f.mini); this.paint(p.f); this.nth(p, 1); this.range(p); }
-  intro(p) { const e = $('#intro'); e.hidden = !p; if (p) e.innerHTML = `<p>${p.o.range ? 'Hit as many as you like' : esc(p.o.course.name)}</p>${p.o.range ? `<h2>Practice range</h2><p>${p.o.range.label}</p>` : `<h2>${p.h.name ? esc(p.h.name) : `Hole ${p.h.n}`}</h2><p>${p.h.name ? `Hole ${p.h.n}, par` : 'Par'} ${p.h.par}, ${this.d(p.h.yards / YD, p.f.mini)}</p>`}${p.o.contest ? `<p>${CONTESTS[p.o.contest].name}</p>` : ''}${p.f.wet ? '<p>Rain: slow greens, soft landings</p>' : ''}<small>Tap to skip</small>`; }
+  intro(p) { const e = $('#intro'); e.hidden = !p; if (p) e.innerHTML = `<p>${p.o.range ? p.o.range.game ? 'Range challenge' : 'Hit as many as you like' : esc(p.o.course.name)}</p>${p.o.range ? `<h2>${p.o.range.game ? p.o.range.name : 'Practice range'}</h2><p>${p.o.range.game ? DRILLS[p.o.range.game.k].about : p.o.range.label}</p>` : `<h2>${p.h.name ? esc(p.h.name) : `Hole ${p.h.n}`}</h2><p>${p.h.name ? `Hole ${p.h.n}, par` : 'Par'} ${p.h.par}, ${this.d(p.h.yards / YD, p.f.mini)}</p>`}${p.o.contest ? `<p>${CONTESTS[p.o.contest].name}</p>` : ''}${p.f.wet ? '<p>Rain: slow greens, soft landings</p>' : ''}<small>Tap to skip</small>`; }
   shot(p) {
     this.root.classList.remove('quiet', 'watching', 'fly'); this.live0(); $('#swingInfo').hidden = true;
     const al = allowedShots(p.club, p.lie); const seg = (k, l) => l.map(([v, n, on, dis]) => `<button data-v="${k}:${v}" aria-pressed="${on}" ${dis ? 'disabled' : ''}>${n}</button>`).join('');

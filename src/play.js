@@ -49,7 +49,7 @@ export class Play {
   // Something that happens after a pause. A tap brings it forward.
   later(fn, ms) { this.due = { fn, t: ms / 1000 * (this.quick ? .55 : 1) }; }
   skip() {
-    if (this.filming) return false; const s = this.state; if (s === 'intro') { this.endIntro(); return true; } if (s === 'think') { this.t = Math.max(this.t, 1.15); return true; } if (s === 'watch') { this.speed = 5; this.t = Math.max(this.t, .7); return true; } if (s === 'fly') { this.speed = this.speed < 5 ? 5 : 60; return true; }
+    if (this.filming) return false; const s = this.state; if (s === 'intro') { this.endIntro(); return true; } if (s === 'think') { this.t = Math.max(this.t, 1.15); return true; } if (s === 'watch') { this.speed = 5; this.t = Math.max(this.t, .7); return true; } if (s === 'fly') { if (this.o.range?.game?.k === 'cart' && !this.o.range.hit) return true; /* the cart keeps its own time */ this.speed = this.speed < 5 ? 5 : 60; return true; }
     if (this.due && s !== 'paused') { const d = this.due; this.due = null; if (this.sink || this.tapped) this.sunk(); d.fn(); return true; } if (s === 'aim' && this.w.pre) { this.w.stepUp(.3); return false; } return false;
   }
   // The ball falling into the cup: over the edge, off the far wall, and a rattle at the bottom.
@@ -88,7 +88,7 @@ export class Play {
   // Sea legs: the aim rocks until the swing starts.
   rock(dt) { this.sick += dt; const v = Math.sin(this.sick * 1.9) * (this.putting ? .045 : .075), d = v - this.off; if (Math.abs(d) < .0025) return; this.aim += d; this.off = v; this.dirty = true; }
   blast() { if (this.blown) return; this.blown = true; audio.horn(); this.w.jolt = 1; this.hud.flash(); navigator.userActivation?.hasBeenActive && navigator.vibrate?.([60, 40, 200]); }
-  get specials() { const o = this.o; return !o || o.contest || this.f?.mini ? 0 : o.range ? this.lit ? 0 : 1 : Math.max(0, allowance(o.holes.length + (o.card0?.length || 0)) - (this.spent || 0) - (this.lit ? 1 : 0)); }
+  get specials() { const o = this.o; return !o || o.contest || o.range?.game || this.f?.mini ? 0 : o.range ? this.lit ? 0 : 1 : Math.max(0, allowance(o.holes.length + (o.card0?.length || 0)) - (this.spent || 0) - (this.lit ? 1 : 0)); }
   // Their own ritual, and the next swing is the good one. It only counts as used once the ball is hit.
   special(bot) {
     if (this.lit || !this.specials || this.state !== 'aim' || this.viewing) return; const t = move(this.w.golfer.look); this.lit = { ...t, wait: !!t.dice }; if (t.cup) this.sim.cup = this.cupOf(t.cup); if (bot && this.quick) { this.throw(); this.high(true); } else { this.rip(t); } if (!bot && t.say) this.hud.toast(t.say); this.refresh(true); this.hud.shot(this);
@@ -228,9 +228,9 @@ export class Play {
     if (this.state === 'think') { const t = this.t += dt, s = this.plan, G = this.w.golfer; if (t > .7 && this.w.pre) this.w.stepUp(.3); if (t < 1.15) return; const q = this.putting ? s.power : Math.pow(clamp(s.power), .8); if (t < 1.95) return G.swingTo(q * smooth(1.15, 1.9, t), 0); this.hit(s); return; }
     if (this.state !== 'fly') return; const b = this.b, W = this.w; if (this.contact) { if ((this.hold -= dt) > 0) return; this.contact(); this.contact = null; } this.t += dt; // the ball waits for the club
     this.acc += dt * this.speed * (this.putting ? 1 : b.state === 'fly' ? 1.3 : 1.15); let n = 0; const rate = 1 / 240;
-    if (this.o.range && this.w.fest.userData.clang(b)) { audio.pin(); audio.trunk(); this.hud.toast('You got the ball picker!'); this.o.range.picker?.(); }
+    const R = this.o.range, picker = R && this.w.fest?.userData;
     while (this.acc > rate && (b.state === 'fly' || b.state === 'roll') && n++ < 160) {
-      this.acc -= rate; const vy = Math.hypot(b.vx, b.vy, b.vz), e = this.sim.step(b); this.apex = Math.max(this.apex, b.y - this.from.y); if (this.f.inBounds(b.x, b.z) && !this.f.isWater(b.x, b.z)) this.dry = { x: b.x, z: b.z };
+      this.acc -= rate; const vy = Math.hypot(b.vx, b.vy, b.vz), e = this.sim.step(b); if (picker) { if (picker.clang(b)) { audio.pin(); audio.trunk(); if (!R.game) this.hud.toast('You got the ball picker!'); R.picker(); } R.track(b, picker.van.position); } this.apex = Math.max(this.apex, b.y - this.from.y); if (this.f.inBounds(b.x, b.z) && !this.f.isWater(b.x, b.z)) this.dry = { x: b.x, z: b.z };
       if (e && this.f.mini) this.clatter(e, vy, b); if (e) { if (e.startsWith('bounce')) { const s = e.slice(7); if (this.carry === null) { this.carry = Math.hypot(b.x - this.from.x, b.z - this.from.z) * YD; this.landed = s; } audio.bounce(s, vy); if (vy > (s === 'bunker' || s === 'sand' ? 4 : 7)) W.fx.land(b, s, vy, this.ca ?? this.aim); } else if (e === 'splash') { audio.splash(); W.fx.splash(b, vy); } else if (e === 'leaves') { audio.leaves(); W.fx.leaves(b); } else if (e === 'through') { audio.leaves(); W.fx.leaves(b); this.hud.toast('Straight through the tree'); } else if (e === 'skip') { audio.splash(); W.fx.splash(b, 12); if (b.skip === 1) this.hud.toast('It skips!'); } else if (e === 'trunk') audio.trunk(); else if (e === 'pin') audio.pin(); else if (e === 'lip') { audio.tone(700, .05, { g: .15 }); this.rim = b; } else if (e === 'holed') this.drop(b.into); }
       if (this.rim === b && this.lipped(b, this.f.pin)) { this.rim = null; this.rimmed = true; this.hud.toast('Lipped out'); this.w.groan(1); }
       if (!this.putting && (this.dots = (this.dots || 0) + 1) % 5 === 0) W.trailAdd(b); // counted across frames: a fast screen takes only one or two steps in each

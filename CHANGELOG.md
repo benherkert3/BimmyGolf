@@ -2,6 +2,19 @@
 
 Each finished build that goes to the website and the shared Claude link gets an entry here.
 
+## v0.17 (24 December 2026, 11:55 pm ET)
+
+Five challenges on the practice range.
+
+### New
+- Range challenges: Round the flags, Called shots, Up and down, Putting streak and Hit the cart. Find them under Play now, Practice range.
+- Bronze, silver and gold medals, and your bests are kept in Records.
+- Dare a friend: send a link, and they get the same balls and your score to beat.
+- Two things to earn: Picker red clubs for a medal in all five, and the Range master outfit for gold in all five.
+
+### Better
+- The ball picker can no longer be missed when a ball is sped up through it.
+
 ## v0.16 (24 December 2026, 10:05 pm ET)
 
 Opens faster and runs lighter, with the same look.

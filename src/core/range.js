@@ -5,7 +5,10 @@ export const INFO = { id: 'range', name: 'Practice range', place: 'As many balls
 const FLAGS = [[50, -11, 8], [100, 13, 10], [150, -16, 12], [200, 15, 13], [250, -9, 14], [300, 8, 15]];
 export const TARGETS = FLAGS.map(([yd, x, r]) => ({ yd, x, z: -Math.sqrt((yd / YD) ** 2 - x * x), r })), CHIP = { x: 66, z: -29 }, PUTT = { x: -58, z: -4 };
 export const MODES = [['full', 'Full swing'], ['chip', 'Short game'], ['putt', 'Putting']], LIES = [['tee', 'Tee'], ['fairway', 'Fairway'], ['rough', 'Rough'], ['bunker', 'Bunker']];
-const FROM = { tee: [0, 0], fairway: [2, -15], rough: [31, -12], bunker: [-31, -11] }, ROUND = [[66, -56], [48, -32], [84, -35], [70, -13.5], [58, 1], [40, -46]]; // chips: long rough, sand, close cut, sand, long rough
+export const FROM = { tee: [0, 0], fairway: [2, -15], rough: [31, -12], bunker: [-31, -11] }, SPOTS = [[66, -56], [48, -32], [84, -35], [70, -13.5], [58, 1], [40, -46]]; // chips: long rough, sand, close cut, sand, long rough
+// The ball picker's way round, in world metres, and where it is after so many metres.
+const ROUTE = [[-31, -113], [30, -113], [35, -118], [35, -153], [30, -160], [-31, -160], [-36, -154], [-36, -119]], LONG = ROUTE.reduce((l, a, i) => { const b = ROUTE[(i + 1) % ROUTE.length]; l.push(l[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); return l; }, [0]);
+export const cartAt = d => { const all = LONG.at(-1); d = (d % all + all) % all; let i = 1; while (LONG[i] < d) i++; const a = ROUTE[i - 1], b = ROUTE[i % ROUTE.length], u = (d - LONG[i - 1]) / (LONG[i] - LONG[i - 1]); return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]; };
 const blob = (e, n, a, b, s = 1) => { const o = []; for (let i = 0; i < 30; i++) { const t = i / 30 * 6.2832, k = 1 + .09 * Math.sin(t * 2 + s) + .06 * Math.sin(t * 3 + s * 2.3); o.push(e + Math.cos(t) * a * k, n + Math.sin(t) * b * k); } return [o]; };
 const curve = p => { const o = [], n = p.length; for (let i = 0; i < n; i++) { const [a, b, c, d] = [-1, 0, 1, 2].map(k => p[(i + k + n) % n]); for (let q = 0; q < 1; q += .2) o.push(...[0, 1].map(j => .5 * (2 * b[j] + (c[j] - a[j]) * q + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * q * q + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * q ** 3))); } return [o]; }, box = (a, b, c, d) => [[a, b, c, b, c, d, a, d]];
 let made;
@@ -19,7 +22,7 @@ export function rangeCourse() {
 }
 // Where the next ball goes, and which flag it is for. n counts the balls, so chips move around the green.
 export function spot(f, c, n, rnd = Math.random) {
-  if (c.mode === 'chip') { const [x, z] = ROUND[n % ROUND.length]; return { x, z, pin: CHIP }; }
+  if (c.mode === 'chip') { const [x, z] = SPOTS[n % SPOTS.length]; return { x, z, pin: CHIP }; }
   if (c.mode === 'putt') { for (let i = 0; i < 60; i++) { const r = 1.4 + 8.6 * rnd() ** 1.3, a = rnd() * 6.2832, x = PUTT.x + Math.cos(a) * r, z = PUTT.z + Math.sin(a) * r; if (f.dist('green', x, z) > .8) return { x, z, pin: PUTT }; } return { x: PUTT.x - 3, z: PUTT.z, pin: PUTT }; }
   const [x, z] = FROM[c.lie] || FROM.tee; return { x, z, pin: TARGETS[clamp(c.flag | 0, 0, TARGETS.length - 1)] };
 }
