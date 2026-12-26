@@ -34,3 +34,5 @@ export function rolled([a, b]) { const n = a + b; return n === 7 || n === 11 ? {
 // One for every three holes, and always at least one.
 export const allowance = holes => holes > 0 ? Math.max(1, Math.floor(holes / 3)) : 0;
 export const spent = recs => (recs || []).reduce((n, r) => n + (r.flags & SPECIAL ? 1 : 0), 0);
+// The same for whole holes. A saved career round keeps the number (sp) and not the shots.
+export const used = holes => (holes || []).reduce((n, h) => n + (h.recs ? spent(h.recs) : h.sp || 0), 0);

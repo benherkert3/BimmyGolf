@@ -10,7 +10,7 @@ import { rng } from './core/rng.js';
 import * as Con from './core/contest.js';
 import * as Calls from './core/calls.js';
 import { PRANKS, gale, forces } from './core/chaos.js';
-import { SPECIAL, STINK, allowance, spent, move, roll, rolled } from './core/special.js'; import { lasts } from './render/actor.js';
+import { SPECIAL, STINK, allowance, spent, used, move, roll, rolled } from './core/special.js'; import { lasts } from './render/actor.js';
 import { Actor, DANCES } from './render/actor.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), HALF = () => .5;
 export const LEVELS = {
@@ -24,7 +24,7 @@ export const BOTS = { relaxed: { p: .07, d: .52, gaps: 3 }, standard: { p: .04, 
 export class Play {
   constructor(world, hud) { this.w = world; this.hud = hud; this.state = 'idle'; this.speed = 1; this.bind(); }
   // o: { course, holes: [index], attr, level, wind: {mph, angle}, tod, seed, stimp, practice, onHole(i, strokes, stats), onDone() }
-  start(o) { this.clubKept = this.shotKept = null; this.w.lens(true); this.o = o; this.viewing = null; this.run = (this.run || 0) + 1; this.since = undefined; this.sour = false; if (this.pal) { this.w.leave(this.pal); this.pal = null; } if (o.pal) { this.pal = this.w.join(o.pal, Math.random() < .5 ? 'cane' : 'pocket', { light: true }); this.pal.g.visible = false; } this.L = LEVELS[o.level]; this.k = o.from || 0; this.spent = (o.card0 || []).reduce((n, h) => n + spent(h.recs), 0); this.lit = false; this.w.golfer.linger = null; this.hole(); }
+  start(o) { this.clubKept = this.shotKept = null; this.w.lens(true); this.o = o; this.viewing = null; this.run = (this.run || 0) + 1; this.since = undefined; this.sour = false; if (this.pal) { this.w.leave(this.pal); this.pal = null; } if (o.pal) { this.pal = this.w.join(o.pal, Math.random() < .5 ? 'cane' : 'pocket', { light: true }); this.pal.g.visible = false; } this.L = LEVELS[o.level]; this.k = o.from || 0; this.spent = used(o.card0); this.most = allowance(o.holes.length + (o.card0?.length || 0)); /* worked out once: the career adds to card0 as it goes */ this.lit = false; this.w.golfer.linger = null; this.hole(); }
   stop() { this.coming = null; this.w.forget(); this.due = this.sink = this.tapped = null; this.hud.skip(null); this.high(false); this.state = 'idle'; this.viewing = null; this.run = (this.run || 0) + 1; this.o?.party?.end(); this.w.setAim(null); this.w.setLine(null); this.w.pre = null; if (this.pal) { this.w.leave(this.pal); this.pal = null; } this.hud.show(false); }
   setting(o, k, wind) { const i = o.holes[k], tod = o.course.tod || o.tod, fans = o.fans || 0, big = i > 15 || o.course.holes[i].par === 3 && fans > .9; return wind ? [tod, wind, fans, big] : [tod, fans, big]; }
   // Start building a hole before it is needed.
@@ -88,7 +88,7 @@ export class Play {
   // Sea legs: the aim rocks until the swing starts.
   rock(dt) { this.sick += dt; const v = Math.sin(this.sick * 1.9) * (this.putting ? .045 : .075), d = v - this.off; if (Math.abs(d) < .0025) return; this.aim += d; this.off = v; this.dirty = true; }
   blast() { if (this.blown) return; this.blown = true; audio.horn(); this.w.jolt = 1; this.hud.flash(); navigator.userActivation?.hasBeenActive && navigator.vibrate?.([60, 40, 200]); }
-  get specials() { const o = this.o; return !o || o.contest || o.range?.game || this.f?.mini ? 0 : o.range ? this.lit ? 0 : 1 : Math.max(0, allowance(o.holes.length + (o.card0?.length || 0)) - (this.spent || 0) - (this.lit ? 1 : 0)); }
+  get specials() { const o = this.o; return !o || o.contest || o.range?.game || this.f?.mini ? 0 : o.range ? this.lit ? 0 : 1 : Math.max(0, (this.most || 0) - (this.spent || 0) - (this.lit ? 1 : 0)); }
   // Their own ritual, and the next swing is the good one. It only counts as used once the ball is hit.
   special(bot) {
     if (this.lit || !this.specials || this.state !== 'aim' || this.viewing) return; const t = move(this.w.golfer.look); this.lit = { ...t, wait: !!t.dice }; if (t.cup) this.sim.cup = this.cupOf(t.cup); if (bot && this.quick) { this.throw(); this.high(true); } else { this.rip(t); } if (!bot && t.say) this.hud.toast(t.say); this.refresh(true); this.hud.shot(this);

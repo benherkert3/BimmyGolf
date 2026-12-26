@@ -1,6 +1,6 @@
 // Special swings: how many you get, and that a boosted swing goes further and straighter.
-import assert from 'node:assert/strict'; import { HOUSE } from '../src/core/looks.js'; import { allowance, spent, SPECIAL, MOVES, move, rolled } from '../src/core/special.js'; import { clubById, makeShot, maxCarry, NEUTRAL } from '../src/core/clubs.js'; import * as Shot from '../src/core/shots.js'; import { rng } from '../src/core/rng.js';
-assert.deepEqual([18, 9, 6, 3, 1, 0].map(allowance), [6, 3, 2, 1, 1, 0]);
+import assert from 'node:assert/strict'; import { HOUSE } from '../src/core/looks.js'; import { allowance, spent, used, SPECIAL, MOVES, move, rolled } from '../src/core/special.js'; import { clubById, makeShot, maxCarry, NEUTRAL } from '../src/core/clubs.js'; import * as Shot from '../src/core/shots.js'; import { rng } from '../src/core/rng.js';
+assert.deepEqual([18, 9, 6, 3, 1, 0].map(allowance), [6, 3, 2, 1, 1, 0]); assert.equal(used([{ recs: [{ flags: SPECIAL | 1 }, { flags: 1 }] }, { sp: 2 }, { recs: [] }, {}]), 3); assert.equal(used(), 0);
 assert.equal([Shot.HOLED, Shot.WET, Shot.OUT, Shot.TAPIN, Shot.PICKED, Shot.OPEN].filter(f => f & SPECIAL).length, 0, 'the mark is its own');
 const up = { ...NEUTRAL, boost: MOVES.bimmy }, p = { x: 0, y: 0, z: 0 }; for (const c of ['D', '7i', 'SW']) assert.ok(Math.abs(maxCarry(clubById(c), up) / maxCarry(clubById(c), NEUTRAL) - MOVES.bimmy.far) < 1e-9);
 const wide = (attr, club, surf) => { const r = rng('w'); let s = 0; for (let i = 0; i < 400; i++) { const b = makeShot(p, { power: .7, dev: r.range(-.5, .5), tempo: 0 }, { club: clubById(club), shot: 'full', aim: 0, surf, attr, assist: .3, puttMax: 10, puttDecel: 1 }, r); s += Math.abs(Math.atan2(b.vx, -b.vz)); } return s / 400; };

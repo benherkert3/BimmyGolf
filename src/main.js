@@ -4,7 +4,7 @@ import { Play, LEVELS } from './play.js';
 import { Hud } from './hud.js';
 import { Stage } from './stage.js';
 import * as K from './core/looks.js';
-import * as U from './core/unlocks.js'; import { move, moveId, lent } from './core/special.js';
+import * as U from './core/unlocks.js'; import { move, moveId, lent, spent } from './core/special.js';
 import * as Rec from './records.js';
 import { courseIndex, loadCourse } from './courses.js';
 import { MINIS, addMinis } from './core/minis.js'; import { intro, finished, PAY } from './intro.js'; let opening;
@@ -231,7 +231,7 @@ const partner = (c, e) => { const l = K.HOUSE.filter(t => t.name !== c.name && e
 const formatPal = e => K.HOUSE.find(t => t.name === C.foe(e)) || null;
 const gallery = (c, e) => { const k = e.key || c.tour, late = e.rounds ? (e.round || 0) / Math.max(1, e.rounds - 1) : .5; return k === 'pro' ? e.major || M4(e) ? 1 : e.big ? .85 : .55 + .2 * late : k === 'dev' ? .28 + .12 * late : k === 'qschool' ? .2 : .12; }, M4 = e => e.format === 'cup' || /Final$/.test(e.name);
 function careerRound() {
-  const c = career, e = c.event, M = e.format, was = e.mid?.seed === e.seed ? e.mid : null, wind = { mph: Math.round(idx[e.course].wind * e.windK), angle: e.windA }, L = C.board(e, e.block[0]).find(r => r.me), played = [...(was?.played || [])], left = e.block.slice(played.length); let thru = played.length ? played.at(-1).i + 1 : e.block[0]; const mid = shot => { e.mid = { seed: e.seed, played: played.map(({ recs, ...h }) => h), shot }; save(); };
+  const c = career, e = c.event, M = e.format, was = e.mid?.seed === e.seed ? e.mid : null, wind = { mph: Math.round(idx[e.course].wind * e.windK), angle: e.windA }, L = C.board(e, e.block[0]).find(r => r.me), played = [...(was?.played || [])], left = e.block.slice(played.length); let thru = played.length ? played.at(-1).i + 1 : e.block[0]; const mid = shot => { e.mid = { seed: e.seed, played: played.map(({ recs, ...h }) => recs ? { ...h, sp: spent(recs) } : h), shot }; save(); };
   const sim = 18 - e.block.length, pal = M ? formatPal(e) : partner(c, e), st = M && C.duel(e, thru);
   const caddy = C.Life.CADDIES[c.caddie], bet = C.dare(c), word = caddy ? ` ${caddy.name}: "${rng(e.seed + 'word').pick(caddy.says)}"${bet ? ` The dare today: ${bet[0].toLowerCase()}.` : ''}` : '', note = (sim ? (e.block[0] ? (M ? `${st.up ? `You are ${Math.abs(st.up)} ${st.up > 0 ? 'up' : 'down'} on ${C.foe(e)}` : `All square with ${C.foe(e)}`} on the ${ord(thru + 1)} tee. ` : `You are ${L.score ? C.toPar(L.score) : 'level par'} standing on the ${ord(e.block[0] + 1)} tee. `) : '') + `You play ${e.block.length} holes; the other ${sim} are simulated from your skills and form.` : '') + word;
   const over = M ? () => C.duel(e, thru).over : null, done = () => { delete e.mid; logCareer(c, e.course, played); if (M) { const x = C.finishMatch(c, played); save(); return x === 'tied' ? playoffSheet() : x === 'next' ? matchSheet(e) : finish(null); } const more = !C.finishRound(c, played); save(); if (more) return roundSheet(e); if (C.tiedForLead(e)) return playoffSheet(); finish(null); };

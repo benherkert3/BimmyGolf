@@ -2,6 +2,12 @@
 
 Each finished build that goes to the website and the shared Claude link gets an entry here.
 
+## v0.17.1 (25 December 2026, 8:35 pm ET)
+
+### Fixed
+- Career: the number of specials now goes down by one each time you use one. It used to creep back up as you finished holes.
+- Career: closing the game in the middle of a round no longer gives back specials you had already used.
+
 ## v0.17 (24 December 2026, 11:55 pm ET)
 
 Five challenges on the practice range.
